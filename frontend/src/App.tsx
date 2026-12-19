@@ -36,6 +36,11 @@ import { PlaceSearchInput } from './components/PlaceSearchInput';
 import { GuardPanel } from './components/GuardPanel';
 import { HazardsPanel } from './components/HazardsPanel';
 import { AuditPanel } from './components/AuditPanel';
+import {
+  consumePendingSharedPin,
+  setNativeTorch,
+  syncNativeWatchlist,
+} from './native/safetyBridge';
 
 function presetOdForCorridor(c: CorridorMeta): { origin: [number, number]; dest: [number, number] } {
   const [s, w, n, e] = c.bbox;
@@ -98,8 +103,9 @@ export function App() {
     if (metaTheme) metaTheme.setAttribute('content', nightMode ? '#0f1114' : '#f7f6f2');
   }, [nightMode]);
 
-  // Allow Esc to close full-screen visibility beacon
+  // Allow Esc to close full-screen visibility beacon + toggle hardware torch on Android
   useEffect(() => {
+    void setNativeTorch(beaconOpen);
     if (!beaconOpen) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') setBeaconOpen(false);
@@ -107,6 +113,29 @@ export function App() {
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [beaconOpen]);
+
+  // Listen for pins shared directly from Google Maps on Android
+  useEffect(() => {
+    const applyShared = (pin: { lat: number; lon: number; label: string }) => {
+      setTab('routes');
+      setDest([pin.lat, pin.lon]);
+      setDestQuery(pin.label);
+      setFocusPoint([pin.lat, pin.lon]);
+      setSearchNotice(`Loaded "${pin.label}" from Google Maps.`);
+      setTimeout(() => setSearchNotice(null), 4000);
+    };
+    void consumePendingSharedPin().then((pin) => {
+      if (pin) applyShared(pin);
+    });
+    const handler = (ev: Event) => {
+      const detail = (ev as CustomEvent<{ lat?: number; lon?: number; label?: string }>).detail;
+      if (detail && typeof detail.lat === 'number' && typeof detail.lon === 'number') {
+        applyShared({ lat: detail.lat, lon: detail.lon, label: detail.label ?? 'Shared pin' });
+      }
+    };
+    window.addEventListener('walkwise:sharedPin', handler);
+    return () => window.removeEventListener('walkwise:sharedPin', handler);
+  }, []);
 
   const loadCorridors = useCallback(async () => {
     setCorridorsLoading(true);
@@ -306,6 +335,12 @@ export function App() {
   };
 
   const activeRoute = comparison?.routes[selectedProfile] ?? null;
+
+  // Keep native Android background service synced with current route crossings & hazards
+  useEffect(() => {
+    if (!activeRoute) return;
+    void syncNativeWatchlist(activeRoute.crossings, hazards, nightMode);
+  }, [activeRoute, hazards, nightMode]);
 
   const navItems: { id: AppTab; label: string; Icon: typeof Navigation }[] = [
     { id: 'routes', label: 'Routes', Icon: Navigation },
@@ -651,7 +686,12 @@ export function App() {
             )}
 
             {tab === 'guard' && (
-              <GuardPanel nightMode={nightMode} onStartBeacon={() => setBeaconOpen(true)} />
+              <GuardPanel
+                nightMode={nightMode}
+                crossings={activeRoute?.crossings ?? []}
+                hazards={hazards}
+                onStartBeacon={() => setBeaconOpen(true)}
+              />
             )}
 
             {tab === 'hazards' && (
