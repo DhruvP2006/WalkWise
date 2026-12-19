@@ -1,0 +1,1 @@
+"""WalkWise core package."""

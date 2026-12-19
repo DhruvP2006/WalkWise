@@ -1,0 +1,10 @@
+{
+  "name": "WalkWise",
+  "short_name": "WalkWise",
+  "description": "Attention-aware safer walking routes and crossing guard for Mumbai.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f7f6f2",
+  "theme_color": "#141517",
+  "icons": []
+}

@@ -1,0 +1,6 @@
+pyproject.toml
+walkwise_backend.egg-info/PKG-INFO
+walkwise_backend.egg-info/SOURCES.txt
+walkwise_backend.egg-info/dependency_links.txt
+walkwise_backend.egg-info/requires.txt
+walkwise_backend.egg-info/top_level.txt

@@ -1,0 +1,11 @@
+Metadata-Version: 2.4
+Name: walkwise-backend
+Version: 0.1.0
+Summary: WalkWise offline-first pedestrian safety routing, dynamic hazard sync, and IRC:103 audit backend.
+Requires-Python: >=3.12
+Requires-Dist: fastapi<1.0.0,>=0.115.0
+Requires-Dist: uvicorn[standard]<1.0.0,>=0.32.0
+Requires-Dist: pydantic<3.0.0,>=2.9.0
+Provides-Extra: dev
+Requires-Dist: pytest<9.0.0,>=8.3.0; extra == "dev"
+Requires-Dist: httpx<1.0.0,>=0.27.0; extra == "dev"

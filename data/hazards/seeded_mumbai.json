@@ -1,0 +1,80 @@
+[
+  {
+    "id": "seed_bandra_1",
+    "corridor": "bandra_hillrd",
+    "segment_id": "22859400_0",
+    "street_name": "Pipeline Road",
+    "lat": 19.069621,
+    "lon": 72.845667,
+    "type": "open_drain",
+    "note": "Uncovered stormwater drain grate along curb edge (PoC corridor seed)",
+    "source": "seeded",
+    "confirmations": 3,
+    "clear_votes": 0
+  },
+  {
+    "id": "seed_bandra_2",
+    "corridor": "bandra_hillrd",
+    "segment_id": "22859437_0",
+    "street_name": "Bhomiya Mandir Marg",
+    "lat": 19.062388,
+    "lon": 72.843802,
+    "type": "blocked_footpath",
+    "note": "Parked two-wheelers & construction material obstructing footpath (PoC corridor seed)",
+    "source": "seeded",
+    "confirmations": 2,
+    "clear_votes": 0
+  },
+  {
+    "id": "seed_dadar_1",
+    "corridor": "dadar_parel",
+    "segment_id": "22848023_0",
+    "street_name": "Govindji Keni Road",
+    "lat": 19.006395,
+    "lon": 72.845519,
+    "type": "missing_footpath",
+    "note": "No continuous pedestrian footpath; walkers exposed to mixed traffic (PoC corridor seed)",
+    "source": "seeded",
+    "confirmations": 4,
+    "clear_votes": 0
+  },
+  {
+    "id": "seed_dadar_2",
+    "corridor": "dadar_parel",
+    "segment_id": "22848120_0",
+    "street_name": "Jerbai Wadia Marg",
+    "lat": 19.005796,
+    "lon": 72.846301,
+    "type": "pothole",
+    "note": "Broken paver blocks & deep surface depression near junction (PoC corridor seed)",
+    "source": "seeded",
+    "confirmations": 2,
+    "clear_votes": 0
+  },
+  {
+    "id": "seed_andheri_1",
+    "corridor": "andheri_weh",
+    "segment_id": "22857103_0",
+    "street_name": "Cardinal Gracias Road",
+    "lat": 19.108868,
+    "lon": 72.859055,
+    "type": "dark_stretch",
+    "note": "Poor street lighting and low nighttime visibility under flyover approach (PoC corridor seed)",
+    "source": "seeded",
+    "confirmations": 3,
+    "clear_votes": 0
+  },
+  {
+    "id": "seed_andheri_2",
+    "corridor": "andheri_weh",
+    "segment_id": "22857295_0",
+    "street_name": "Sai Mandir Marg",
+    "lat": 19.109984,
+    "lon": 72.847935,
+    "type": "open_drain",
+    "note": "Missing drain slab adjacent to pedestrian walking line (PoC corridor seed)",
+    "source": "seeded",
+    "confirmations": 2,
+    "clear_votes": 0
+  }
+]
