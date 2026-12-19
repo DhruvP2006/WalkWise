@@ -36,6 +36,7 @@ import { PlaceSearchInput } from './components/PlaceSearchInput';
 import { GuardPanel } from './components/GuardPanel';
 import { HazardsPanel } from './components/HazardsPanel';
 import { AuditPanel } from './components/AuditPanel';
+import { WalkWiseLogo } from './components/WalkWiseLogo';
 import {
   consumePendingSharedPin,
   setNativeTorch,
@@ -361,11 +362,7 @@ export function App() {
         }}
       >
         <div className="flex items-center gap-2.5">
-          <span
-            className="h-3 w-3 rounded-full"
-            style={{ background: nightMode ? 'var(--safest)' : 'var(--ink)' }}
-            aria-hidden="true"
-          />
+          <WalkWiseLogo size={28} nightMode={nightMode} />
           <h1 className="text-lg font-bold tracking-tight">WalkWise</h1>
           <span
             className="hidden rounded-full px-2 py-0.5 text-[11px] font-semibold sm:inline-block"
