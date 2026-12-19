@@ -17,7 +17,7 @@
 
 ---
 
-## Product Demo (Silent, 1080p)
+## Product Demo
 
 <p align="center">
   <a href="docs/demo/walkwise-demo.mp4">
