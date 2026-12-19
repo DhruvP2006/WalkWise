@@ -69,7 +69,8 @@ def _conditions(base: Image.Image) -> list[tuple[str, bytes, bool]]:
 
 def main() -> None:
     model_path = ROOT / "data" / "models" / "yolox_nano.onnx"
-    det = ForwardVisionDetector(model_path)
+    hazard_model_path = ROOT / "data" / "models" / "municipal_hazards.onnx"
+    det = ForwardVisionDetector(model_path, hazard_model_path=hazard_model_path)
     base = _make_base_scene()
     cases = _conditions(base)
 

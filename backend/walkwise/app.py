@@ -24,6 +24,9 @@ CORRIDORS_DIR = Path(os.environ.get("WALKWISE_CORRIDORS_DIR", ROOT_DIR / "data" 
 DB_PATH = Path(os.environ.get("WALKWISE_DB_PATH", ROOT_DIR / "data" / "walkwise.sqlite3"))
 SEED_PATH = Path(os.environ.get("WALKWISE_SEED_PATH", ROOT_DIR / "data" / "hazards" / "seeded_mumbai.json"))
 MODEL_PATH = Path(os.environ.get("WALKWISE_VISION_MODEL", ROOT_DIR / "data" / "models" / "yolox_nano.onnx"))
+HAZARD_MODEL_PATH = Path(
+    os.environ.get("WALKWISE_HAZARD_MODEL", ROOT_DIR / "data" / "models" / "municipal_hazards.onnx")
+)
 
 app = FastAPI(
     title="WalkWise API",
@@ -49,7 +52,7 @@ def _load_graphs(corridors_dir: Path) -> dict[str, WalkGraph]:
 
 GRAPHS: dict[str, WalkGraph] = _load_graphs(CORRIDORS_DIR)
 STORE = HazardAuditStore(DB_PATH, seed_path=SEED_PATH)
-VISION = ForwardVisionDetector(MODEL_PATH)
+VISION = ForwardVisionDetector(MODEL_PATH, hazard_model_path=HAZARD_MODEL_PATH)
 
 
 def _get_graph(corridor: str) -> WalkGraph:

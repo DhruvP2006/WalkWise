@@ -86,8 +86,9 @@ Push-Location frontend; npx cap sync android; cd android; .\gradlew.bat assemble
 | Asset | Licence | Role & Verified Size |
 | :--- | :--- | :--- |
 | **OpenStreetMap Extracts** (Bandra–Hill Rd, Dadar–Parel, Andheri–WEH, Rural Panvel NH-48) | ODbL | Offline compiled graphs: `758.3 KB`, `405.1 KB`, `600.2 KB`, `130.8 KB` |
-| **YOLOX-Nano (`yolox_nano.onnx`)** | Apache-2.0 | `3.49 MB` edge vehicle/person detector (ONNX Runtime CPU/WASM) |
-| **EfficientDet-Lite0 INT8 (`.tflite`)** | Apache-2.0 | `4.39 MB` quantized TFLite/LiteRT detector for Android |
+| **YOLOX-Nano (`yolox_nano.onnx`)** | Apache-2.0 | `3.49 MB` edge detector (vehicles, pedestrians & stray animals via ONNX Runtime) |
+| **Municipal Hazards (`municipal_hazards.onnx`)** | MIT weights (`Ank0805/waste-pothole-manhole-detection`, HF; exported via AGPL Ultralytics CLI) | `10.13 MB` ONNX detector for `waste_pile`, `pothole`, and `open_manhole` *(no Mumbai mAP published yet — runtime uses MIT `onnxruntime`)* |
+| **EfficientDet-Lite0 INT8 (`.tflite`)** | Apache-2.0 | `4.39 MB` quantized TFLite/LiteRT detector staged for Android |
 | **Mumbai Traffic Police / BIGRS (2023) & MoRTH (2024)** | Public Reports | Empirical crash evidence (`40%` Mumbai pedestrian deaths, `54%` hit-and-runs) |
 | **Seeded Hazards (`data/hazards/seeded_mumbai.json`)** | PoC Sample | 6 corridor-snapped sample pins for Day-1 demonstration |
 

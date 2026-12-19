@@ -522,7 +522,7 @@ export function GuardPanel({ nightMode, crossings, hazards, onStartBeacon }: Gua
           <div>
             <h3 className="text-sm font-semibold">Forward Vision Check</h3>
             <p className="mt-0.5 text-xs" style={{ color: 'var(--ink-muted)' }}>
-              Test a street photo with YOLOX-Nano (Apache-2.0) + dark/rain quality gate.
+              Dual ONNX detector: vehicles, animals, potholes, open manholes &amp; waste piles (dark/rain gated).
             </p>
           </div>
         </div>
