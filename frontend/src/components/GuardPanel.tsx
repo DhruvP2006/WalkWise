@@ -1,9 +1,18 @@
 import { useEffect, useRef, useState } from 'react';
 import { BellRing, Bus, Camera, Eye, MapPinOff, Smartphone, SunMedium, Volume2 } from 'lucide-react';
 import { analyzeVisionFrame, type VisionAnalysisResponse } from '../api';
+import {
+  isAndroidNative,
+  startNativeGuard,
+  stopNativeGuard,
+  triggerNativeAlert,
+} from '../native/safetyBridge';
+import type { HazardPin, RouteCrossing } from '../types';
 
 interface GuardPanelProps {
   nightMode: boolean;
+  crossings: RouteCrossing[];
+  hazards: HazardPin[];
   onStartBeacon: () => void;
 }
 
@@ -123,9 +132,10 @@ function evaluateGuard(s: Scenario, nightMode: boolean) {
   };
 }
 
-export function GuardPanel({ nightMode, onStartBeacon }: GuardPanelProps) {
+export function GuardPanel({ nightMode, crossings, hazards, onStartBeacon }: GuardPanelProps) {
   const [selectedId, setSelectedId] = useState<ScenarioId>('distracted');
   const [liveSensorsOn, setLiveSensorsOn] = useState(false);
+  const [bgGuardRunning, setBgGuardRunning] = useState(false);
   const [livePitch, setLivePitch] = useState<number | null>(null);
   const [lastFeedback, setLastFeedback] = useState<string | null>(null);
   const [visionResult, setVisionResult] = useState<VisionAnalysisResponse | null>(null);
@@ -209,27 +219,59 @@ export function GuardPanel({ nightMode, onStartBeacon }: GuardPanelProps) {
     return () => window.removeEventListener('deviceorientation', handleOrientation);
   }, [liveSensorsOn]);
 
-  const fireHapticAndVoice = () => {
-    let didVibrate = false;
-    if ('vibrate' in navigator) {
+  const toggleBackgroundGuard = async () => {
+    if (bgGuardRunning) {
+      await stopNativeGuard();
+      setBgGuardRunning(false);
+      setLastFeedback('Background guard stopped.');
+      return;
+    }
+    if (isAndroidNative()) {
+      const started = await startNativeGuard(crossings, hazards, nightMode);
+      setBgGuardRunning(started);
+      setLastFeedback(
+        started
+          ? `Native background guard armed (${crossings.length} crossings, ${hazards.length} hazards).`
+          : 'Could not start background guard.',
+      );
+    } else {
+      setBgGuardRunning(true);
+      setLastFeedback(
+        `Simulated guard armed (${crossings.length} crossings, ${hazards.length} hazards). Install the Android APK for background alerts over Google Maps.`,
+      );
+    }
+  };
+
+  const fireHapticAndVoice = async () => {
+    const title =
+      result.tone === 'danger'
+        ? 'Crossing ahead — look up'
+        : result.tone === 'warn'
+          ? 'Low GPS accuracy'
+          : 'WalkWise guard active';
+    const body =
+      result.tone === 'danger'
+        ? 'Watch traffic before stepping off the curb.'
+        : result.tone === 'warn'
+          ? 'Stay alert near flyovers and high-rises.'
+          : 'Background crossing monitor ready.';
+    const nativeFired = await triggerNativeAlert(title, body);
+    let didVibrate = nativeFired;
+    if (!nativeFired && 'vibrate' in navigator) {
       didVibrate = navigator.vibrate([80, 60, 80, 60, 160]);
     }
-    if ('speechSynthesis' in window) {
+    if (!nativeFired && 'speechSynthesis' in window) {
       window.speechSynthesis.cancel();
-      const msg = new SpeechSynthesisUtterance(
-        result.tone === 'danger'
-          ? 'Crossing ahead. Please look up.'
-          : result.tone === 'warn'
-            ? 'Low GPS accuracy. Stay alert.'
-            : 'WalkWise guard active.',
-      );
+      const msg = new SpeechSynthesisUtterance(`${title}. ${body}`);
       msg.rate = 1.05;
       window.speechSynthesis.speak(msg);
     }
     setLastFeedback(
-      didVibrate
-        ? 'SOS vibration pattern and voice cue triggered.'
-        : 'Voice cue triggered (vibration needs a supported phone).',
+      nativeFired
+        ? 'Native Android SOS alert and notification triggered.'
+        : didVibrate
+          ? 'SOS vibration pattern and voice cue triggered.'
+          : 'Voice cue triggered (vibration needs a supported phone).',
     );
   };
 
@@ -284,11 +326,36 @@ export function GuardPanel({ nightMode, onStartBeacon }: GuardPanelProps) {
         </dl>
       </section>
 
+      {/* Background Guard toggle (native Android ForegroundService) */}
+      <div
+        className="flex items-center justify-between rounded-xl px-3.5 py-3"
+        style={{ background: 'var(--surface)', border: '1px solid var(--border-strong)' }}
+      >
+        <div className="pr-3">
+          <p className="text-sm font-semibold">Background Guard</p>
+          <p className="text-xs tabular-nums" style={{ color: 'var(--ink-muted)' }}>
+            Watches {crossings.length} crossings &amp; {hazards.length} hazards over Google Maps.
+          </p>
+        </div>
+        <button
+          type="button"
+          aria-pressed={bgGuardRunning}
+          onClick={() => void toggleBackgroundGuard()}
+          className="ww-transition rounded-full px-4 py-1.5 text-xs font-bold"
+          style={{
+            background: bgGuardRunning ? 'var(--safest)' : 'var(--ink)',
+            color: bgGuardRunning ? '#ffffff' : 'var(--bg)',
+          }}
+        >
+          {bgGuardRunning ? 'Active' : 'Start'}
+        </button>
+      </div>
+
       {/* Primary actions */}
       <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
         <button
           type="button"
-          onClick={fireHapticAndVoice}
+          onClick={() => void fireHapticAndVoice()}
           className="ww-transition ww-press flex items-center justify-center gap-2 rounded-xl px-4 py-3 text-sm font-semibold"
           style={{ background: 'var(--ink)', color: 'var(--bg)' }}
         >
