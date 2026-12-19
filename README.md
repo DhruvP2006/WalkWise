@@ -5,8 +5,7 @@
 <h1 align="center">WalkWise</h1>
 
 <p align="center">
-  <strong>Offline-first, attention-aware safer walking companion for Indian streets.</strong><br/>
-  CoERS &amp; RBG Labs, IIT Madras — Road Safety Hackathon 2027 (Theme 02: Protecting Two-Wheeler Riders and Pedestrians)
+  <strong>Offline-first, attention-aware safer walking companion for Indian streets.</strong>
 </p>
 
 <p align="center">
@@ -30,7 +29,7 @@
 
 ---
 
-## 1. Theme and Problem
+## 1. Problem
 
 Pedestrians account for **20.6%** of all road deaths in India (**~36,500+ lives/year**; MoRTH *Road Accidents in India* 2024, up from 35,221 in 2023 and 32,825 in 2022) and **40%** of all road fatalities in Mumbai (**54%** of fatal hit-and-runs; Mumbai Traffic Police & BIGRS 2023). People aged **18–45** represent **66.1%** of road deaths. Missing or encroached footpaths, uncontrolled arterial crossings, and poor night lighting turn everyday walks fatal—compounded when navigation apps pull a pedestrian's eyes to the screen right before stepping off the curb (~80% of Indian drivers flag phone-using pedestrians at crossings as high risk; SaveLIFE Foundation).
 
@@ -38,7 +37,7 @@ Pedestrians account for **20.6%** of all road deaths in India (**~36,500+ lives/
 
 ## 2. Solution Overview
 
-**WalkWise** is an offline-first, attention-aware pedestrian safety copilot piloted on **Mumbai** corridors (aligned with CoERS's **5E Framework**: Engineering, Enforcement, Education, Emergency Care, and **Empathy / Human Factors**):
+**WalkWise** is an offline-first, attention-aware pedestrian safety copilot piloted on **Mumbai** corridors:
 
 1. **Risk-Transparent Offline Routing + Custom Sliders:** Compares *Safest*, *Balanced*, and *Fastest* routes with ETA, Risk `/100`, explicit **Data Confidence**, tradeoffs, and 4 live priority sliders (*arterials, crossings, lighting, hazards*)—plus **1-tap `Navigate in Google Maps`** carrying safer waypoints. WalkWise never promises a route is completely safe.
 2. **Cross-App Background Crossing & Hazard Guard:** Runs inside Android's native `ForegroundService` (`WalkWiseSafetyService.java`) over Google Maps or a locked screen, using GPS + step cadence to stay silent inside BEST buses/autos, scale geofences dynamically under flyovers (`min(45m, 25m + 1.5 * acc)`), fire **SOS vibration + high-priority heads-up alerts**, and drive the **Crosswalk Visibility Beacon** (screen strobe + hardware rear torch via `CameraManager.setTorchMode`).
@@ -157,7 +156,7 @@ Push-Location frontend; npx cap sync android; cd android; .\gradlew.bat assemble
 
 ---
 
-## 6. Results & Honest Failure Modes (Guideline 02)
+## 6. Results & Known Limitations
 
 ### A. Offline Routing Benchmark (`eval/benchmark_routing.py`, 14 OD Pairs)
 
@@ -181,7 +180,7 @@ Push-Location frontend; npx cap sync android; cd android; .\gradlew.bat assemble
 
 **Quality Gate Accuracy:** `5/5 (100%)` — skips both ONNX models on unusable frames.
 
-### C. Known Limitations & Deployment Plan (Guideline 02 & 04)
+### C. Known Limitations & Deployment Plan
 - **OSM Tag Sparsity:** Even in Mumbai, `lit=*` drops from `27.5%` (Bandra) to `0.4%` (Andheri) and `0.0%` (Rural Panvel NH-48). WalkWise never labels sparse lanes "Safe"; it triggers *"Insufficient Night Data — Prefer Main Arterials."*
 - **Vision Benchmark Scope:** Current metrics verify the deterministic Frame Quality Gate (`5/5`) and dual-ONNX latency; real Mumbai monsoon-street mAP/F1 field validation is next on the 90-day roadmap.
 - **Urban Building Search:** OSM Nominatim does not index most private Indian apartment societies; solved via **Share-from-Google-Maps** (`geo:` / `maps.app.goo.gl`) into WalkWise.
