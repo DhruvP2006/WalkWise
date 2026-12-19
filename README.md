@@ -17,6 +17,20 @@
 
 ---
 
+## Product Demo (Silent, 1080p)
+
+<p align="center">
+  <a href="docs/demo/walkwise-demo.mp4">
+    <img src="docs/demo/walkwise-demo.gif" alt="WalkWise product demo — offline-first safer walking companion" width="100%" />
+  </a>
+</p>
+
+<p align="center">
+  <sub>Silent walkthrough captured with <a href="https://getopenscreen.com/">OpenScreen</a> · <a href="docs/demo/walkwise-demo.mp4">Watch / download full 1080p MP4 (10.9 MB)</a></sub>
+</p>
+
+---
+
 ## Mobile App Screenshots (`390×844` Live Build)
 
 | Routes (Day Mode) | Night Mode + Late-Night Layer | Crossing Guard + Live Vision |
