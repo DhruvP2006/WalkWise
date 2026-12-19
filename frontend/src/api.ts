@@ -5,6 +5,15 @@ import type {
   HazardType,
   RouteCompareResponse,
 } from './types';
+import {
+  addOfflineHazard,
+  buildOfflineAudit,
+  compareOfflineRoutes,
+  loadOfflineCorridors,
+  loadOfflineHazards,
+  searchOfflinePlaces,
+  voteOfflineHazard,
+} from './offlineRouter';
 
 async function requestJson<T>(url: string, init?: RequestInit): Promise<T> {
   const res = await fetch(url, {
@@ -21,18 +30,18 @@ async function requestJson<T>(url: string, init?: RequestInit): Promise<T> {
     }
     throw new Error(detail);
   }
+  const ct = res.headers.get('content-type') ?? '';
+  if (!ct.includes('application/json')) {
+    throw new Error('Non-JSON response (offline or standalone APK)');
+  }
   return (await res.json()) as T;
 }
 
 export async function fetchCorridors(): Promise<CorridorMeta[]> {
   try {
-    const data = await requestJson<CorridorMeta[]>('/api/corridors');
-    localStorage.setItem('ww_corridors_cache', JSON.stringify(data));
-    return data;
-  } catch (err) {
-    const cached = localStorage.getItem('ww_corridors_cache');
-    if (cached) return JSON.parse(cached) as CorridorMeta[];
-    throw err;
+    return await requestJson<CorridorMeta[]>('/api/corridors');
+  } catch {
+    return loadOfflineCorridors();
   }
 }
 
@@ -45,14 +54,22 @@ export async function compareRoutes(payload: {
   night_mode: boolean;
   late_night: boolean;
 }): Promise<RouteCompareResponse> {
-  return requestJson<RouteCompareResponse>('/api/route', {
-    method: 'POST',
-    body: JSON.stringify(payload),
-  });
+  try {
+    return await requestJson<RouteCompareResponse>('/api/route', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  } catch {
+    return compareOfflineRoutes(payload);
+  }
 }
 
 export async function fetchHazards(corridor: string): Promise<HazardPin[]> {
-  return requestJson<HazardPin[]>(`/api/hazards?corridor=${encodeURIComponent(corridor)}`);
+  try {
+    return await requestJson<HazardPin[]>(`/api/hazards?corridor=${encodeURIComponent(corridor)}`);
+  } catch {
+    return loadOfflineHazards(corridor);
+  }
 }
 
 export async function createHazard(payload: {
@@ -64,26 +81,38 @@ export async function createHazard(payload: {
   reporter_lat?: number;
   reporter_lon?: number;
 }): Promise<unknown> {
-  return requestJson('/api/hazards', {
-    method: 'POST',
-    body: JSON.stringify(payload),
-  });
+  try {
+    return await requestJson('/api/hazards', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  } catch {
+    return addOfflineHazard(payload);
+  }
 }
 
 export async function voteHazard(
   hazardId: string,
   action: 'confirm' | 'clear',
 ): Promise<{ id: string; confidence: number; active: boolean; confirmations: number; clear_votes: number }> {
-  return requestJson(`/api/hazards/${encodeURIComponent(hazardId)}/vote`, {
-    method: 'POST',
-    body: JSON.stringify({ action }),
-  });
+  try {
+    return await requestJson(`/api/hazards/${encodeURIComponent(hazardId)}/vote`, {
+      method: 'POST',
+      body: JSON.stringify({ action }),
+    });
+  } catch {
+    return voteOfflineHazard(hazardId, action);
+  }
 }
 
 export async function fetchAuditGeoJson(corridor: string): Promise<AuditExportResponse> {
-  return requestJson<AuditExportResponse>(
-    `/api/audit/export?corridor=${encodeURIComponent(corridor)}&format=geojson`,
-  );
+  try {
+    return await requestJson<AuditExportResponse>(
+      `/api/audit/export?corridor=${encodeURIComponent(corridor)}&format=geojson`,
+    );
+  } catch {
+    return buildOfflineAudit(corridor);
+  }
 }
 
 export interface PlaceResult {
@@ -96,9 +125,13 @@ export interface PlaceResult {
 }
 
 export async function searchPlaces(corridor: string, query: string): Promise<PlaceResult[]> {
-  return requestJson<PlaceResult[]>(
-    `/api/search?corridor=${encodeURIComponent(corridor)}&q=${encodeURIComponent(query)}`,
-  );
+  try {
+    return await requestJson<PlaceResult[]>(
+      `/api/search?corridor=${encodeURIComponent(corridor)}&q=${encodeURIComponent(query)}`,
+    );
+  } catch {
+    return searchOfflinePlaces(corridor, query);
+  }
 }
 
 export interface VisionDetection {
