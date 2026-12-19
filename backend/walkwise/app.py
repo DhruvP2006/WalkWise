@@ -1,4 +1,4 @@
-cap"""WalkWise FastAPI service for offline-first routing, dynamic hazards, and IRC:103 audit export."""
+"""WalkWise FastAPI service for offline-first routing, dynamic hazards, and IRC:103 audit export."""
 
 from __future__ import annotations
 

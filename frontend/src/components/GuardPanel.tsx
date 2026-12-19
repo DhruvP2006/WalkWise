@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { BellRing, Bus, Camera, Eye, MapPinOff, Smartphone, SunMedium, Volume2 } from 'lucide-react';
+import { BellRing, Bus, Camera, Eye, MapPinOff, Smartphone, Square, SunMedium, Video, Volume2 } from 'lucide-react';
 import { analyzeVisionFrame, type VisionAnalysisResponse } from '../api';
 import {
   isAndroidNative,
@@ -142,43 +142,147 @@ export function GuardPanel({ nightMode, crossings, hazards, onStartBeacon }: Gua
   const [visionBusy, setVisionBusy] = useState(false);
   const [visionErr, setVisionErr] = useState<string | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [liveCamOn, setLiveCamOn] = useState(false);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+  const streamRef = useRef<MediaStream | null>(null);
+  const liveActiveRef = useRef(false);
+  const lastAlertTsRef = useRef(0);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+
+  const paintOverlay = (
+    source: HTMLImageElement | HTMLVideoElement,
+    w: number,
+    h: number,
+    data: VisionAnalysisResponse,
+  ) => {
+    const canvas = canvasRef.current;
+    if (!canvas || w === 0 || h === 0) return;
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    ctx.drawImage(source, 0, 0, w, h);
+    ctx.strokeStyle = 'rgba(245, 158, 11, 0.8)';
+    ctx.setLineDash([8, 6]);
+    ctx.lineWidth = Math.max(2, w / 300);
+    ctx.strokeRect(w * 0.2, h * 0.5, w * 0.6, h * 0.5);
+    ctx.setLineDash([]);
+    for (const d of data.detections) {
+      const [x1, y1, x2, y2] = d.bbox;
+      ctx.strokeStyle = d.in_path_corridor ? '#dc2626' : '#1d4ed8';
+      ctx.lineWidth = Math.max(2, w / 220);
+      ctx.strokeRect(x1, y1, x2 - x1, y2 - y1);
+      const tag = `${d.label} ${Math.round(d.confidence * 100)}%`;
+      const fs = Math.max(12, Math.round(w / 42));
+      ctx.font = `700 ${fs}px sans-serif`;
+      const tw = ctx.measureText(tag).width + 10;
+      ctx.fillStyle = d.in_path_corridor ? '#dc2626' : '#1d4ed8';
+      ctx.fillRect(x1, Math.max(0, y1 - fs - 6), tw, fs + 6);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillText(tag, x1 + 5, Math.max(fs, y1 - 5));
+    }
+  };
 
   const drawDetections = (url: string, data: VisionAnalysisResponse) => {
     const img = new Image();
-    img.onload = () => {
-      const canvas = canvasRef.current;
-      if (!canvas) return;
-      canvas.width = img.naturalWidth;
-      canvas.height = img.naturalHeight;
-      const ctx = canvas.getContext('2d');
-      if (!ctx) return;
-      ctx.drawImage(img, 0, 0);
-      // Forward path danger corridor
-      const w = canvas.width;
-      const h = canvas.height;
-      ctx.strokeStyle = 'rgba(245, 158, 11, 0.75)';
-      ctx.setLineDash([8, 6]);
-      ctx.lineWidth = Math.max(2, w / 300);
-      ctx.strokeRect(w * 0.2, h * 0.5, w * 0.6, h * 0.5);
-      ctx.setLineDash([]);
-      for (const d of data.detections) {
-        const [x1, y1, x2, y2] = d.bbox;
-        ctx.strokeStyle = d.in_path_corridor ? '#dc2626' : '#1d4ed8';
-        ctx.lineWidth = Math.max(2, w / 220);
-        ctx.strokeRect(x1, y1, x2 - x1, y2 - y1);
-        const tag = `${d.label} ${Math.round(d.confidence * 100)}%`;
-        const fs = Math.max(12, Math.round(w / 42));
-        ctx.font = `700 ${fs}px sans-serif`;
-        const tw = ctx.measureText(tag).width + 10;
-        ctx.fillStyle = d.in_path_corridor ? '#dc2626' : '#1d4ed8';
-        ctx.fillRect(x1, Math.max(0, y1 - fs - 6), tw, fs + 6);
-        ctx.fillStyle = '#ffffff';
-        ctx.fillText(tag, x1 + 5, Math.max(fs, y1 - 5));
-      }
-    };
+    img.onload = () => paintOverlay(img, img.naturalWidth, img.naturalHeight, data);
     img.src = url;
+  };
+
+  const stopLiveCamera = () => {
+    liveActiveRef.current = false;
+    setLiveCamOn(false);
+    if (streamRef.current) {
+      for (const track of streamRef.current.getTracks()) track.stop();
+      streamRef.current = null;
+    }
+    if (videoRef.current) {
+      videoRef.current.srcObject = null;
+    }
+  };
+
+  useEffect(() => {
+    return () => stopLiveCamera();
+  }, []);
+
+  const announceVisionAlert = (text: string) => {
+    const now = Date.now();
+    if (now - lastAlertTsRef.current < 4500) return;
+    lastAlertTsRef.current = now;
+    if ('vibrate' in navigator) navigator.vibrate([80, 60, 80, 60, 160]);
+    if ('speechSynthesis' in window) {
+      window.speechSynthesis.cancel();
+      const msg = new SpeechSynthesisUtterance(text);
+      msg.rate = 1.05;
+      window.speechSynthesis.speak(msg);
+    }
+  };
+
+  const toggleLiveCamera = async () => {
+    if (liveCamOn) {
+      stopLiveCamera();
+      return;
+    }
+    setVisionErr(null);
+    if (!navigator.mediaDevices?.getUserMedia) {
+      setVisionErr('Live camera requires HTTPS or localhost on a camera-equipped device.');
+      return;
+    }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: { ideal: 'environment' }, width: { ideal: 640 }, height: { ideal: 480 } },
+        audio: false,
+      });
+      streamRef.current = stream;
+      liveActiveRef.current = true;
+      setLiveCamOn(true);
+      const vid = videoRef.current;
+      if (vid) {
+        vid.srcObject = stream;
+        await vid.play();
+      }
+      const scratch = document.createElement('canvas');
+      const loop = async () => {
+        if (!liveActiveRef.current || !videoRef.current) return;
+        const v = videoRef.current;
+        if (v.videoWidth > 0 && v.videoHeight > 0) {
+          scratch.width = v.videoWidth;
+          scratch.height = v.videoHeight;
+          const sctx = scratch.getContext('2d');
+          if (sctx) {
+            sctx.drawImage(v, 0, 0, scratch.width, scratch.height);
+            const blob = await new Promise<Blob | null>((resolve) =>
+              scratch.toBlob((b) => resolve(b), 'image/jpeg', 0.72),
+            );
+            if (blob && liveActiveRef.current) {
+              try {
+                const file = new File([blob], 'frame.jpg', { type: 'image/jpeg' });
+                const data = await analyzeVisionFrame(file);
+                if (liveActiveRef.current) {
+                  setVisionResult(data);
+                  paintOverlay(v, v.videoWidth, v.videoHeight, data);
+                  if (data.threat_level === 'danger') {
+                    announceVisionAlert('Vehicle close ahead. Step back.');
+                  } else if (data.threat_level === 'degraded') {
+                    announceVisionAlert('Vision degraded. Watch the road directly.');
+                  }
+                }
+              } catch (err) {
+                setVisionErr(err instanceof Error ? err.message : 'Vision frame failed.');
+              }
+            }
+          }
+        }
+        if (liveActiveRef.current) {
+          window.setTimeout(() => void loop(), 550);
+        }
+      };
+      void loop();
+    } catch (err) {
+      stopLiveCamera();
+      setVisionErr(err instanceof Error ? err.message : 'Camera permission denied.');
+    }
   };
 
   const handleVisionFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -431,16 +535,36 @@ export function GuardPanel({ nightMode, crossings, hazards, onStartBeacon }: Gua
           className="sr-only"
           aria-label="Upload street photo for hazard check"
         />
-        <button
-          type="button"
-          disabled={visionBusy}
-          onClick={() => fileInputRef.current?.click()}
-          className="ww-transition ww-press flex w-full items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold"
-          style={{ background: 'var(--surface-muted)', color: 'var(--ink)', border: '1px solid var(--border-strong)' }}
-        >
-          <Camera className="h-4 w-4" aria-hidden="true" />
-          {visionBusy ? 'Analyzing frame...' : 'Check Street Photo / Camera'}
-        </button>
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+          <button
+            type="button"
+            onClick={() => void toggleLiveCamera()}
+            className="ww-transition ww-press flex items-center justify-center gap-2 rounded-xl px-3.5 py-2.5 text-sm font-semibold"
+            style={{
+              background: liveCamOn ? '#b91c1c' : 'var(--ink)',
+              color: liveCamOn ? '#ffffff' : 'var(--bg)',
+            }}
+          >
+            {liveCamOn ? <Square className="h-4 w-4" aria-hidden="true" /> : <Video className="h-4 w-4" aria-hidden="true" />}
+            {liveCamOn ? 'Stop Watch' : 'Live Camera'}
+          </button>
+          <button
+            type="button"
+            disabled={visionBusy || liveCamOn}
+            onClick={() => fileInputRef.current?.click()}
+            className="ww-transition ww-press flex items-center justify-center gap-2 rounded-xl px-3.5 py-2.5 text-sm font-semibold"
+            style={{
+              background: 'var(--surface-muted)',
+              color: 'var(--ink)',
+              border: '1px solid var(--border-strong)',
+              opacity: liveCamOn ? 0.5 : 1,
+            }}
+          >
+            <Camera className="h-4 w-4" aria-hidden="true" />
+            {visionBusy ? 'Analyzing...' : 'Check Photo'}
+          </button>
+        </div>
+        <video ref={videoRef} playsInline muted className="hidden" />
         {visionErr && <p className="text-xs font-medium" style={{ color: 'var(--danger)' }}>{visionErr}</p>}
         {visionResult && (
           <div className="space-y-2">
