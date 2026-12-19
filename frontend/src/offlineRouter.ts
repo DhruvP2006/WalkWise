@@ -7,6 +7,7 @@ import type {
   RouteCrossing,
   RouteProfile,
   RouteResult,
+  RouteWeights,
 } from './types';
 
 interface RawNode {
@@ -211,6 +212,7 @@ function buildRoute(
   nightMode: boolean,
   lateNight: boolean,
   penalties: Map<string, number>,
+  customWeights?: RouteWeights,
 ): RouteResult {
   const t0 = performance.now();
   const adj = new Map<string, Array<{ to: string; edge: RawEdge; rev: boolean }>>();
@@ -234,8 +236,10 @@ function buildRoute(
     if (dg < goalD) { goalD = dg; goalId = id; }
   }
 
-  const [wE, wC, wN0, wH] = PROFILE_WEIGHTS[profile];
-  const wN = nightMode ? Math.max(wN0, profile === 'safest' ? 2.0 : 1.2) : wN0;
+  const [wE, wC, wN0, wH] = customWeights
+    ? [customWeights.exposure, customWeights.crossings, customWeights.lighting, customWeights.hazards]
+    : PROFILE_WEIGHTS[profile];
+  const wN = nightMode && !customWeights ? Math.max(wN0, profile === 'safest' ? 2.0 : 1.2) : wN0;
   const gScore = new Map<string, number>([[startId, 0]]);
   const cameFrom = new Map<string, { prev: string; edge: RawEdge; rev: boolean }>();
   const closed = new Set<string>();
@@ -370,6 +374,7 @@ export async function compareOfflineRoutes(payload: {
   dest_lon: number;
   night_mode: boolean;
   late_night: boolean;
+  weights?: RouteWeights;
 }): Promise<RouteCompareResponse> {
   const graph = await loadCorridor(payload.corridor);
   const hazards = await loadOfflineHazards(payload.corridor);
@@ -382,7 +387,7 @@ export async function compareOfflineRoutes(payload: {
   const routes = {
     fastest: buildRoute(graph, o, d, 'fastest', payload.night_mode, payload.late_night, penalties),
     balanced: buildRoute(graph, o, d, 'balanced', payload.night_mode, payload.late_night, penalties),
-    safest: buildRoute(graph, o, d, 'safest', payload.night_mode, payload.late_night, penalties),
+    safest: buildRoute(graph, o, d, 'safest', payload.night_mode, payload.late_night, penalties, payload.weights),
   };
   const base = routes.fastest;
   for (const p of ['fastest', 'balanced', 'safest'] as RouteProfile[]) {

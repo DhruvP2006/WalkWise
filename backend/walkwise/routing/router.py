@@ -102,6 +102,7 @@ class WalkGraph:
         night_mode: bool = False,
         late_night: bool = False,
         hazard_penalties: dict[str, float] | None = None,
+        custom_weights: tuple[float, float, float, float] | None = None,
     ) -> dict[str, Any]:
         """Compute a single weighted A* path with full safety, confidence, and crossing metadata."""
         t0 = time.perf_counter()
@@ -109,8 +110,8 @@ class WalkGraph:
         goal_id, goal_snap_m = self.nearest_node(dest_lat, dest_lon)
         goal_nd = self.nodes[goal_id]
 
-        w_e, w_c, w_n, w_h = PROFILE_WEIGHTS[profile]
-        if night_mode:
+        w_e, w_c, w_n, w_h = custom_weights if custom_weights is not None else PROFILE_WEIGHTS[profile]
+        if night_mode and custom_weights is None:
             w_n = max(w_n, 2.0 if profile == "safest" else 1.2)
 
         penalties = hazard_penalties or {}
@@ -287,6 +288,7 @@ class WalkGraph:
         night_mode: bool = False,
         late_night: bool = False,
         hazard_penalties: dict[str, float] | None = None,
+        custom_weights: tuple[float, float, float, float] | None = None,
     ) -> dict[str, Any]:
         """Compute Fastest, Balanced, and Safest routes with honest tradeoff explanations."""
         results: dict[str, dict[str, Any]] = {}
@@ -300,6 +302,7 @@ class WalkGraph:
                 night_mode=night_mode,
                 late_night=late_night,
                 hazard_penalties=hazard_penalties,
+                custom_weights=custom_weights if prof == "safest" else None,
             )
 
         base = results["fastest"]

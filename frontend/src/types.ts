@@ -21,6 +21,13 @@ export interface CorridorMeta {
 
 export type RouteProfile = 'fastest' | 'balanced' | 'safest';
 
+export interface RouteWeights {
+  exposure: number;
+  crossings: number;
+  lighting: number;
+  hazards: number;
+}
+
 export interface RouteCrossing {
   node_id: string;
   lat: number;

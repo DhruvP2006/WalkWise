@@ -58,6 +58,13 @@ def _get_graph(corridor: str) -> WalkGraph:
     return GRAPHS[corridor]
 
 
+class RouteWeights(BaseModel):
+    exposure: float = Field(default=1.6, ge=0.0, le=4.0)
+    crossings: float = Field(default=2.0, ge=0.0, le=4.0)
+    lighting: float = Field(default=1.2, ge=0.0, le=4.0)
+    hazards: float = Field(default=3.0, ge=0.0, le=4.0)
+
+
 class RouteRequest(BaseModel):
     corridor: str = "bandra_hillrd"
     origin_lat: float
@@ -66,6 +73,7 @@ class RouteRequest(BaseModel):
     dest_lon: float
     night_mode: bool = False
     late_night: bool = False
+    weights: RouteWeights | None = None
 
 
 class HazardCreateRequest(BaseModel):
@@ -387,6 +395,11 @@ def compute_routes(req: RouteRequest) -> dict[str, object]:
     if o_corr and o_corr == d_corr:
         g = GRAPHS[o_corr]
         penalties = STORE.edge_penalties(o_corr)
+        custom_weights = (
+            (req.weights.exposure, req.weights.crossings, req.weights.lighting, req.weights.hazards)
+            if req.weights is not None
+            else None
+        )
         try:
             return g.compare_routes(
                 req.origin_lat,
@@ -396,6 +409,7 @@ def compute_routes(req: RouteRequest) -> dict[str, object]:
                 night_mode=req.night_mode,
                 late_night=req.late_night,
                 hazard_penalties=penalties,
+                custom_weights=custom_weights,
             )
         except ValueError as ex:
             raise HTTPException(status_code=400, detail=str(ex)) from ex

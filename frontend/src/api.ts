@@ -4,6 +4,7 @@ import type {
   HazardPin,
   HazardType,
   RouteCompareResponse,
+  RouteWeights,
 } from './types';
 import {
   addOfflineHazard,
@@ -53,6 +54,7 @@ export async function compareRoutes(payload: {
   dest_lon: number;
   night_mode: boolean;
   late_night: boolean;
+  weights?: RouteWeights;
 }): Promise<RouteCompareResponse> {
   try {
     return await requestJson<RouteCompareResponse>('/api/route', {

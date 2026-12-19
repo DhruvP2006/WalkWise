@@ -10,6 +10,7 @@ import {
   RefreshCw,
   Share2,
   ShieldCheck,
+  SlidersHorizontal,
   Sun,
   X,
 } from 'lucide-react';
@@ -21,6 +22,7 @@ import type {
   HazardType,
   RouteCompareResponse,
   RouteProfile,
+  RouteWeights,
 } from './types';
 import {
   compareRoutes,
@@ -53,6 +55,13 @@ function presetOdForCorridor(c: CorridorMeta): { origin: [number, number]; dest:
   };
 }
 
+const DEFAULT_WEIGHTS: RouteWeights = {
+  exposure: 1.6,
+  crossings: 2.0,
+  lighting: 1.2,
+  hazards: 3.0,
+};
+
 const ROUTE_ORDER: RouteProfile[] = ['safest', 'balanced', 'fastest'];
 
 const ROUTE_META: Record<RouteProfile, { label: string; color: string; strokeDesc: string }> = {
@@ -82,6 +91,8 @@ export function App() {
 
   const [comparison, setComparison] = useState<RouteCompareResponse | null>(null);
   const [selectedProfile, setSelectedProfile] = useState<RouteProfile>('safest');
+  const [customWeights, setCustomWeights] = useState<RouteWeights>(DEFAULT_WEIGHTS);
+  const [showCustomWeights, setShowCustomWeights] = useState(false);
   const [routeLoading, setRouteLoading] = useState(false);
   const [routeErr, setRouteErr] = useState<string | null>(null);
 
@@ -188,7 +199,14 @@ export function App() {
   }, []);
 
   const runRoute = useCallback(
-    async (cName: string, o: [number, number], d: [number, number], isNight: boolean, isLate: boolean) => {
+    async (
+      cName: string,
+      o: [number, number],
+      d: [number, number],
+      isNight: boolean,
+      isLate: boolean,
+      weights: RouteWeights,
+    ) => {
       setRouteLoading(true);
       setRouteErr(null);
       try {
@@ -200,6 +218,7 @@ export function App() {
           dest_lon: d[1],
           night_mode: isNight,
           late_night: isLate,
+          weights,
         });
         setComparison(res);
       } catch (err) {
@@ -218,11 +237,11 @@ export function App() {
     void loadAudit(corridorName);
   }, [corridorName, loadHazards, loadAudit]);
 
-  // Recalculate routes whenever corridor, A/B, or Night toggles change
+  // Recalculate routes whenever corridor, A/B, Night toggles, or custom weights change
   useEffect(() => {
     if (!origin || !dest || !corridorName) return;
-    void runRoute(corridorName, origin, dest, nightMode, lateNight);
-  }, [corridorName, origin, dest, nightMode, lateNight, runRoute]);
+    void runRoute(corridorName, origin, dest, nightMode, lateNight, customWeights);
+  }, [corridorName, origin, dest, nightMode, lateNight, customWeights, runRoute]);
 
   const handleCorridorChange = (nextName: string) => {
     setCorridorName(nextName);
@@ -302,7 +321,7 @@ export function App() {
   const handleVote = async (id: string, action: 'confirm' | 'clear') => {
     await voteHazard(id, action);
     await Promise.all([loadHazards(corridorName), loadAudit(corridorName)]);
-    if (origin && dest) void runRoute(corridorName, origin, dest, nightMode, lateNight);
+    if (origin && dest) void runRoute(corridorName, origin, dest, nightMode, lateNight, customWeights);
   };
 
   const handleCreateHazard = async (payload: { type: HazardType; note: string; lat: number; lon: number }) => {
@@ -316,7 +335,7 @@ export function App() {
       reporter_lon: payload.lon,
     });
     await Promise.all([loadHazards(corridorName), loadAudit(corridorName)]);
-    if (origin && dest) void runRoute(corridorName, origin, dest, nightMode, lateNight);
+    if (origin && dest) void runRoute(corridorName, origin, dest, nightMode, lateNight, customWeights);
   };
 
   const handleShareLocation = async () => {
@@ -552,6 +571,72 @@ export function App() {
                           Swap A / B
                         </button>
                       </div>
+
+                      {/* Collapsible Custom Route Priorities */}
+                      <button
+                        type="button"
+                        aria-expanded={showCustomWeights}
+                        onClick={() => setShowCustomWeights((v) => !v)}
+                        className="ww-transition flex w-full items-center justify-between rounded-xl px-3 py-2 text-xs font-semibold"
+                        style={{
+                          background: showCustomWeights ? 'var(--surface-muted)' : 'transparent',
+                          color: 'var(--ink-secondary)',
+                          border: '1px solid var(--border)',
+                        }}
+                      >
+                        <span className="inline-flex items-center gap-1.5">
+                          <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
+                          Customize road preferences
+                        </span>
+                        <span>{showCustomWeights ? 'Hide' : 'Edit'}</span>
+                      </button>
+
+                      {showCustomWeights && (
+                        <section
+                          aria-label="Custom route priority sliders"
+                          className="space-y-3 rounded-xl p-3.5"
+                          style={{ background: 'var(--surface)', border: '1px solid var(--border-strong)' }}
+                        >
+                          {(
+                            [
+                              ['exposure', 'Avoid busy / arterial roads'],
+                              ['crossings', 'Avoid uncontrolled crossings'],
+                              ['lighting', 'Prefer lit & active streets'],
+                              ['hazards', 'Avoid reported hazards'],
+                            ] as const
+                          ).map(([key, label]) => (
+                            <div key={key}>
+                              <div className="flex items-center justify-between text-xs font-medium">
+                                <label htmlFor={`weight-${key}`}>{label}</label>
+                                <span className="tabular-nums" style={{ color: 'var(--ink-muted)' }}>
+                                  {customWeights[key].toFixed(1)}
+                                </span>
+                              </div>
+                              <input
+                                id={`weight-${key}`}
+                                type="range"
+                                min={0}
+                                max={4}
+                                step={0.2}
+                                value={customWeights[key]}
+                                onChange={(e) => {
+                                  const val = Number(e.target.value);
+                                  setCustomWeights((prev) => ({ ...prev, [key]: val }));
+                                }}
+                                className="mt-1 h-6 w-full cursor-pointer accent-emerald-700"
+                              />
+                            </div>
+                          ))}
+                          <button
+                            type="button"
+                            onClick={() => setCustomWeights(DEFAULT_WEIGHTS)}
+                            className="w-full rounded-lg px-3 py-1.5 text-xs font-semibold"
+                            style={{ background: 'var(--surface-muted)', color: 'var(--ink)' }}
+                          >
+                            Reset defaults
+                          </button>
+                        </section>
+                      )}
                     </div>
 
                     {/* Night / Women's-safety controls + 112 SOS */}
