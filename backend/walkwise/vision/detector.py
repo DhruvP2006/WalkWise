@@ -18,9 +18,15 @@ COCO_ROAD_CLASSES: dict[int, str] = {
     3: "motorcycle",
     5: "bus",
     7: "truck",
+    15: "cat",
+    16: "dog",
+    17: "horse",
+    18: "sheep",
+    19: "cow",
 }
 
 VEHICLE_CLASSES = {"bicycle", "car", "motorcycle", "bus", "truck"}
+ANIMAL_CLASSES = {"cat", "dog", "horse", "sheep", "cow"}
 INPUT_SIZE = 416
 
 
@@ -217,17 +223,24 @@ class ForwardVisionDetector:
         vehicle_in_path = [
             d for d in detections if d["label"] in VEHICLE_CLASSES and d["in_path_corridor"]
         ]
+        animal_in_path = [
+            d for d in detections if d["label"] in ANIMAL_CLASSES and d["in_path_corridor"]
+        ]
         near_large_vehicle = any(d["area_ratio"] >= 0.08 for d in vehicle_in_path)
 
         if near_large_vehicle:
             threat = "danger"
             advisory = "Vehicle close in forward path — step back and check traffic."
+        elif animal_in_path:
+            names = ", ".join(sorted({d["label"] for d in animal_in_path}))
+            threat = "caution"
+            advisory = f"Animal ({names}) in forward path — watch your step and give space."
         elif vehicle_in_path:
             threat = "caution"
             advisory = f"{len(vehicle_in_path)} vehicle(s) detected in forward path."
         else:
             threat = "clear"
-            advisory = "No close vehicle detected in forward path."
+            advisory = "No close vehicle or animal detected in forward path."
 
         return {
             "model": "yolox_nano.onnx (Apache-2.0)",
