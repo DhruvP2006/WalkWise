@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   AlertTriangle,
   ArrowUpDown,
+  ExternalLink,
   FileBarChart2,
   LocateFixed,
   Moon,
@@ -394,6 +395,28 @@ export function App() {
   };
 
   const activeRoute = comparison?.routes[selectedProfile] ?? null;
+
+  const googleMapsNavUrl = (route: typeof activeRoute) => {
+    if (!route || route.coords.length < 2) return '#';
+    const start = route.coords[0];
+    const end = route.coords[route.coords.length - 1];
+    // Sample up to 4 intermediate waypoints so Google Maps follows WalkWise's safer corridor
+    const midCount = Math.min(4, Math.max(0, route.coords.length - 2));
+    const wps: string[] = [];
+    for (let i = 1; i <= midCount; i++) {
+      const idx = Math.floor((i * (route.coords.length - 1)) / (midCount + 1));
+      const pt = route.coords[idx];
+      wps.push(`${pt[0].toFixed(5)},${pt[1].toFixed(5)}`);
+    }
+    const params = new URLSearchParams({
+      api: '1',
+      origin: `${start[0].toFixed(5)},${start[1].toFixed(5)}`,
+      destination: `${end[0].toFixed(5)},${end[1].toFixed(5)}`,
+      travelmode: 'walking',
+    });
+    if (wps.length > 0) params.set('waypoints', wps.join('|'));
+    return `https://www.google.com/maps/dir/?${params.toString()}`;
+  };
 
   // Keep native Android background service synced with current route crossings & hazards
   useEffect(() => {
@@ -796,6 +819,18 @@ export function App() {
                             </button>
                           );
                         })}
+                        {activeRoute && activeRoute.coords.length >= 2 && (
+                          <a
+                            href={googleMapsNavUrl(activeRoute)}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="ww-transition ww-press flex w-full items-center justify-center gap-2 rounded-xl px-4 py-3 text-sm font-semibold"
+                            style={{ background: 'var(--ink)', color: 'var(--bg)' }}
+                          >
+                            <ExternalLink className="h-4 w-4" aria-hidden="true" />
+                            Navigate {ROUTE_META[selectedProfile].label} Route in Google Maps
+                          </a>
+                        )}
                         <p className="pt-1 text-[11px]" style={{ color: 'var(--ink-muted)' }}>
                           Routes explain tradeoffs and data limits — WalkWise never promises a route is completely safe.
                         </p>
