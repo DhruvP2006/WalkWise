@@ -76,8 +76,8 @@ export function PlaceSearchInput({
         }}
       >
         <span
-          className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[11px] font-bold text-white"
-          style={{ background: badgeColor }}
+          className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[11px] font-bold"
+          style={{ background: badgeColor, color: badge === 'A' ? 'var(--bg)' : '#ffffff' }}
           aria-hidden="true"
         >
           {badge}
