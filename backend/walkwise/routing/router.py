@@ -111,8 +111,11 @@ class WalkGraph:
         goal_nd = self.nodes[goal_id]
 
         w_e, w_c, w_n, w_h = custom_weights if custom_weights is not None else PROFILE_WEIGHTS[profile]
-        if night_mode and custom_weights is None:
-            w_n = max(w_n, 2.0 if profile == "safest" else 1.2)
+        if night_mode:
+            if custom_weights is None:
+                w_n = max(w_n, 2.0 if profile == "safest" else 1.2)
+            elif w_n >= PROFILE_WEIGHTS["safest"][2]:
+                w_n = max(w_n, 2.0)
 
         penalties = hazard_penalties or {}
 

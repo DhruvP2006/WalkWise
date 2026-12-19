@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import csv
 import io
 import json
@@ -74,11 +75,16 @@ class HazardAuditStore:
         if seed_path and seed_path.exists():
             self._seed_if_empty(seed_path)
 
-    def _connect(self) -> sqlite3.Connection:
+    @contextlib.contextmanager
+    def _connect(self):
         conn = sqlite3.connect(self.db_path)
         conn.row_factory = sqlite3.Row
         conn.execute("PRAGMA journal_mode=WAL;")
-        return conn
+        try:
+            with conn:
+                yield conn
+        finally:
+            conn.close()
 
     def _init_schema(self) -> None:
         with self._connect() as conn:
@@ -250,12 +256,6 @@ class HazardAuditStore:
                     now,
                 ),
             )
-
-        # Also increment anonymous B2G audit counter when infrastructure gap reported
-        if hazard_type == "missing_footpath":
-            self.log_audit_event(graph, edge["id"], "MISSING_FOOTPATH")
-        elif hazard_type in ("blocked_footpath", "open_drain", "pothole"):
-            self.log_audit_event(graph, edge["id"], "OBSTRUCTED_FOOTPATH")
 
         return {
             "id": hid,

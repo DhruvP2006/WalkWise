@@ -4,11 +4,11 @@ from __future__ import annotations
 
 import json
 import os
-import subprocess
 import urllib.parse
 from pathlib import Path
 from typing import Literal
 
+import httpx
 from fastapi import FastAPI, File, HTTPException, Query, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import PlainTextResponse
@@ -33,10 +33,16 @@ app = FastAPI(
     version="0.1.0",
     description="Attention-aware pedestrian safety routing, dynamic hazard sync, and IRC:103 audit export.",
 )
+_DEFAULT_ORIGINS = "http://localhost:5173,http://127.0.0.1:5173,https://localhost,capacitor://localhost"
+_CORS_ORIGINS = [
+    o.strip()
+    for o in os.environ.get("WALKWISE_CORS_ORIGINS", _DEFAULT_ORIGINS).split(",")
+    if o.strip()
+]
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
-    allow_methods=["*"],
+    allow_origins=_CORS_ORIGINS,
+    allow_methods=["GET", "POST"],
     allow_headers=["*"],
 )
 
@@ -227,14 +233,12 @@ def _nominatim_search(query: str, limit: int = 6) -> list[dict[str, object]]:
         )
     )
     try:
-        res = subprocess.run(
-            ["curl.exe", "-sL", "--max-time", "5", "-A", "WalkWise-Pilot/1.0", url],
-            capture_output=True,
-            text=True,
-        )
-        if res.returncode != 0 or not res.stdout.strip().startswith("["):
+        resp = httpx.get(url, timeout=5.0, headers={"User-Agent": "WalkWise-Pilot/1.0"})
+        if resp.status_code != 200:
             return []
-        raw_items = json.loads(res.stdout)
+        raw_items = resp.json()
+        if not isinstance(raw_items, list):
+            return []
     except Exception:
         return []
 
@@ -313,14 +317,10 @@ def _osrm_foot_fallback(
         "?overview=full&geometries=geojson&alternatives=true"
     )
     try:
-        res = subprocess.run(
-            ["curl.exe", "-sL", "--max-time", "8", "-A", "WalkWise-Pilot/1.0", url],
-            capture_output=True,
-            text=True,
-        )
-        if res.returncode != 0 or not res.stdout.strip().startswith("{"):
+        resp = httpx.get(url, timeout=8.0, headers={"User-Agent": "WalkWise-Pilot/1.0"})
+        if resp.status_code != 200:
             return None
-        data = json.loads(res.stdout)
+        data = resp.json()
         if data.get("code") != "Ok" or not data.get("routes"):
             return None
     except Exception:
