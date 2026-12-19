@@ -1,6 +1,5 @@
 import { Download, RefreshCw } from 'lucide-react';
 import type { AuditExportResponse } from '../types';
-import { getAuditCsvUrl } from '../api';
 
 interface AuditPanelProps {
   corridor: string;
@@ -15,9 +14,37 @@ export function AuditPanel({ corridor, audit, loading, error, onRetry }: AuditPa
   if (audit) {
     for (const f of audit.features) {
       const cat = f.properties.category as keyof typeof counts;
-      if (cat in counts) counts[cat] += f.properties.signal_count;
+      if (cat in counts) counts[cat] += 1;
     }
   }
+
+  const downloadCsv = () => {
+    if (!audit) return;
+    const cols = [
+      'corridor',
+      'segment_id',
+      'street_name',
+      'lat',
+      'lon',
+      'category',
+      'hazard_type',
+      'signal_count',
+      'confidence',
+      'recommended_irc103_action',
+    ] as const;
+    const esc = (v: unknown) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+    const lines = [
+      cols.join(','),
+      ...audit.features.map((f) => cols.map((c) => esc(f.properties[c])).join(',')),
+    ];
+    const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `walkwise_${corridor}_irc103.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
 
   const downloadGeoJson = () => {
     if (!audit) return;
@@ -86,15 +113,15 @@ export function AuditPanel({ corridor, audit, loading, error, onRetry }: AuditPa
           </div>
 
           <div className="grid grid-cols-2 gap-2.5">
-            <a
-              href={getAuditCsvUrl(corridor)}
-              download
+            <button
+              type="button"
+              onClick={downloadCsv}
               className="ww-transition ww-press flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold"
               style={{ background: 'var(--ink)', color: 'var(--bg)' }}
             >
               <Download className="h-4 w-4" aria-hidden="true" />
               Export CSV
-            </a>
+            </button>
             <button
               type="button"
               onClick={downloadGeoJson}

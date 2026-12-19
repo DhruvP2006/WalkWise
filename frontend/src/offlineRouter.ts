@@ -239,7 +239,13 @@ function buildRoute(
   const [wE, wC, wN0, wH] = customWeights
     ? [customWeights.exposure, customWeights.crossings, customWeights.lighting, customWeights.hazards]
     : PROFILE_WEIGHTS[profile];
-  const wN = nightMode && !customWeights ? Math.max(wN0, profile === 'safest' ? 2.0 : 1.2) : wN0;
+  const wN = nightMode
+    ? !customWeights
+      ? Math.max(wN0, profile === 'safest' ? 2.0 : 1.2)
+      : wN0 >= PROFILE_WEIGHTS.safest[2]
+        ? Math.max(wN0, 2.0)
+        : wN0
+    : wN0;
   const gScore = new Map<string, number>([[startId, 0]]);
   const cameFrom = new Map<string, { prev: string; edge: RawEdge; rev: boolean }>();
   const closed = new Set<string>();
@@ -377,6 +383,12 @@ export async function compareOfflineRoutes(payload: {
   weights?: RouteWeights;
 }): Promise<RouteCompareResponse> {
   const graph = await loadCorridor(payload.corridor);
+  const [s, w, n, e] = graph.meta.bbox;
+  const inBox = (lat: number, lon: number) =>
+    lat >= s - 0.005 && lat <= n + 0.005 && lon >= w - 0.005 && lon <= e + 0.005;
+  if (!inBox(payload.origin_lat, payload.origin_lon) || !inBox(payload.dest_lat, payload.dest_lon)) {
+    throw new Error('Selected points are outside the offline pilot pack. Connect to internet for live Mumbai routing.');
+  }
   const hazards = await loadOfflineHazards(payload.corridor);
   const penalties = new Map<string, number>();
   for (const h of hazards) {

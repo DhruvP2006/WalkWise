@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   AlertTriangle,
   ArrowUpDown,
@@ -106,6 +106,29 @@ export function App() {
   const [auditErr, setAuditErr] = useState<string | null>(null);
 
   const [sosNotice, setSosNotice] = useState<string | null>(null);
+  const [bgGuardRunning, setBgGuardRunning] = useState(false);
+  const routeReqIdRef = useRef(0);
+  const searchNoticeTimerRef = useRef<number | null>(null);
+  const sosNoticeTimerRef = useRef<number | null>(null);
+
+  const showSearchNotice = useCallback((msg: string, ms = 3600) => {
+    if (searchNoticeTimerRef.current !== null) window.clearTimeout(searchNoticeTimerRef.current);
+    setSearchNotice(msg);
+    searchNoticeTimerRef.current = window.setTimeout(() => setSearchNotice(null), ms);
+  }, []);
+
+  const showSosNotice = useCallback((msg: string, ms = 2600) => {
+    if (sosNoticeTimerRef.current !== null) window.clearTimeout(sosNoticeTimerRef.current);
+    setSosNotice(msg);
+    sosNoticeTimerRef.current = window.setTimeout(() => setSosNotice(null), ms);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (searchNoticeTimerRef.current !== null) window.clearTimeout(searchNoticeTimerRef.current);
+      if (sosNoticeTimerRef.current !== null) window.clearTimeout(sosNoticeTimerRef.current);
+    };
+  }, []);
 
   const activeCorridor = corridors.find((c) => c.name === corridorName) ?? null;
 
@@ -133,8 +156,7 @@ export function App() {
       setDest([pin.lat, pin.lon]);
       setDestQuery(pin.label);
       setFocusPoint([pin.lat, pin.lon]);
-      setSearchNotice(`Loaded "${pin.label}" from Google Maps.`);
-      setTimeout(() => setSearchNotice(null), 4000);
+      showSearchNotice(`Loaded "${pin.label}" from Google Maps.`, 4000);
     };
     void consumePendingSharedPin().then((pin) => {
       if (pin) applyShared(pin);
@@ -207,6 +229,12 @@ export function App() {
       isLate: boolean,
       weights: RouteWeights,
     ) => {
+      const reqId = ++routeReqIdRef.current;
+      const isCustom =
+        weights.exposure !== DEFAULT_WEIGHTS.exposure ||
+        weights.crossings !== DEFAULT_WEIGHTS.crossings ||
+        weights.lighting !== DEFAULT_WEIGHTS.lighting ||
+        weights.hazards !== DEFAULT_WEIGHTS.hazards;
       setRouteLoading(true);
       setRouteErr(null);
       try {
@@ -218,13 +246,15 @@ export function App() {
           dest_lon: d[1],
           night_mode: isNight,
           late_night: isLate,
-          weights,
+          weights: isCustom ? weights : undefined,
         });
-        setComparison(res);
+        if (reqId === routeReqIdRef.current) setComparison(res);
       } catch (err) {
-        setRouteErr(err instanceof Error ? err.message : 'Could not calculate routes.');
+        if (reqId === routeReqIdRef.current) {
+          setRouteErr(err instanceof Error ? err.message : 'Could not calculate routes.');
+        }
       } finally {
-        setRouteLoading(false);
+        if (reqId === routeReqIdRef.current) setRouteLoading(false);
       }
     },
     [],
@@ -261,11 +291,9 @@ export function App() {
     setFocusPoint([place.lat, place.lon]);
     if (place.corridor && place.corridor !== corridorName) {
       setCorridorName(place.corridor);
-      setSearchNotice(`Switched area to match ${place.name}.`);
-      setTimeout(() => setSearchNotice(null), 3200);
+      showSearchNotice(`Switched area to match ${place.name}.`, 3200);
     } else if (place.corridor === null) {
-      setSearchNotice(`${place.name} is outside the 4 pilot corridors — showing map preview.`);
-      setTimeout(() => setSearchNotice(null), 4500);
+      showSearchNotice(`${place.name} is outside the 4 pilot corridors — showing map preview.`, 4500);
     }
     setOrigin([place.lat, place.lon]);
   };
@@ -275,11 +303,9 @@ export function App() {
     setFocusPoint([place.lat, place.lon]);
     if (place.corridor && place.corridor !== corridorName) {
       setCorridorName(place.corridor);
-      setSearchNotice(`Switched area to match ${place.name}.`);
-      setTimeout(() => setSearchNotice(null), 3200);
+      showSearchNotice(`Switched area to match ${place.name}.`, 3200);
     } else if (place.corridor === null) {
-      setSearchNotice(`${place.name} is outside the 4 pilot corridors — showing map preview.`);
-      setTimeout(() => setSearchNotice(null), 4500);
+      showSearchNotice(`${place.name} is outside the 4 pilot corridors — showing map preview.`, 4500);
     }
     setDest([place.lat, place.lon]);
   };
@@ -325,14 +351,28 @@ export function App() {
   };
 
   const handleCreateHazard = async (payload: { type: HazardType; note: string; lat: number; lon: number }) => {
+    // Only attach reporter GPS when actually available (never spoof pin coordinates)
+    let reporterLat: number | undefined;
+    let reporterLon: number | undefined;
+    if ('geolocation' in navigator) {
+      try {
+        const pos = await new Promise<GeolocationPosition>((resolve, reject) =>
+          navigator.geolocation.getCurrentPosition(resolve, reject, { timeout: 2500 }),
+        );
+        reporterLat = pos.coords.latitude;
+        reporterLon = pos.coords.longitude;
+      } catch {
+        // Leave undefined when GPS unavailable on desktop
+      }
+    }
     await createHazard({
       corridor: corridorName,
       lat: payload.lat,
       lon: payload.lon,
       type: payload.type,
       note: payload.note,
-      reporter_lat: payload.lat,
-      reporter_lon: payload.lon,
+      reporter_lat: reporterLat,
+      reporter_lon: reporterLon,
     });
     await Promise.all([loadHazards(corridorName), loadAudit(corridorName)]);
     if (origin && dest) void runRoute(corridorName, origin, dest, nightMode, lateNight, customWeights);
@@ -347,8 +387,7 @@ export function App() {
       } else {
         await navigator.clipboard.writeText(text);
       }
-      setSosNotice('Location note ready to share.');
-      setTimeout(() => setSosNotice(null), 2600);
+      showSosNotice('Location note ready to share.');
     } catch {
       // user canceled share
     }
@@ -772,6 +811,8 @@ export function App() {
                 nightMode={nightMode}
                 crossings={activeRoute?.crossings ?? []}
                 hazards={hazards}
+                bgGuardRunning={bgGuardRunning}
+                onBgGuardChange={setBgGuardRunning}
                 onStartBeacon={() => setBeaconOpen(true)}
               />
             )}

@@ -123,6 +123,14 @@ Push-Location frontend; npx cap sync android; cd android; .\gradlew.bat assemble
 - **Monocular Waterlogged Drains & Darkness:** RGB vision cannot reliably separate a harmless puddle from a flooded open drain; stationary hazards rely on geo-fenced pins + haptic warnings.
 - **Urban Building Search:** OSM Nominatim does not index most private Indian apartment societies; solved on Android via Share-from-Google-Maps intents.
 - **Flyover GPS Drift & OEM Battery Killers:** Handled via accuracy-scaled geofences (`25–45 m`), `"Low GPS precision"` degradation above `±20 m`, and high-priority foreground notifications.
+- **Vision Benchmark Scope:** Current vision metrics test the deterministic Frame Quality Gate (`5/5`); real Mumbai monsoon-street mAP/F1 field validation is next.
+
+### D. Deployment Owner, Pilot Plan & Cost (Guideline 04)
+- **Deployer / Buyer (B2G DDHI):** Brihanmumbai Municipal Corporation (**BMC**) Ward H/West (Bandra) & Mumbai Traffic Police via **`IRC:103` CSV/GeoJSON exports**, paired with citizen distribution through commuter apps / campus safety drives.
+- **Estimated 3-Month Single-Ward Pilot Budget:**
+  - Offline routing & hazard guard: **₹0 / user** (runs locally on-device with no roadside hardware).
+  - Minimal sync/audit VPS (FastAPI + SQLite WAL): **~₹1,500–₹3,000 / month** (**< ₹15,000** total for 3 months).
+  - **Scaling note:** Beyond pilot scale, self-hosted Photon/OSRM or paid Mappls/Google Places keys replace public Nominatim/OSRM rate-limited endpoints.
 
 ---
 

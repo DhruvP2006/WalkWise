@@ -13,6 +13,8 @@ interface GuardPanelProps {
   nightMode: boolean;
   crossings: RouteCrossing[];
   hazards: HazardPin[];
+  bgGuardRunning: boolean;
+  onBgGuardChange: (running: boolean) => void;
   onStartBeacon: () => void;
 }
 
@@ -132,10 +134,16 @@ function evaluateGuard(s: Scenario, nightMode: boolean) {
   };
 }
 
-export function GuardPanel({ nightMode, crossings, hazards, onStartBeacon }: GuardPanelProps) {
+export function GuardPanel({
+  nightMode,
+  crossings,
+  hazards,
+  bgGuardRunning,
+  onBgGuardChange,
+  onStartBeacon,
+}: GuardPanelProps) {
   const [selectedId, setSelectedId] = useState<ScenarioId>('distracted');
   const [liveSensorsOn, setLiveSensorsOn] = useState(false);
-  const [bgGuardRunning, setBgGuardRunning] = useState(false);
   const [livePitch, setLivePitch] = useState<number | null>(null);
   const [lastFeedback, setLastFeedback] = useState<string | null>(null);
   const [visionResult, setVisionResult] = useState<VisionAnalysisResponse | null>(null);
@@ -146,6 +154,7 @@ export function GuardPanel({ nightMode, crossings, hazards, onStartBeacon }: Gua
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
+  const loopTimerRef = useRef<number | null>(null);
   const liveActiveRef = useRef(false);
   const lastAlertTsRef = useRef(0);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -193,6 +202,10 @@ export function GuardPanel({ nightMode, crossings, hazards, onStartBeacon }: Gua
   const stopLiveCamera = () => {
     liveActiveRef.current = false;
     setLiveCamOn(false);
+    if (loopTimerRef.current !== null) {
+      window.clearTimeout(loopTimerRef.current);
+      loopTimerRef.current = null;
+    }
     if (streamRef.current) {
       for (const track of streamRef.current.getTracks()) track.stop();
       streamRef.current = null;
@@ -205,6 +218,18 @@ export function GuardPanel({ nightMode, crossings, hazards, onStartBeacon }: Gua
   useEffect(() => {
     return () => stopLiveCamera();
   }, []);
+
+  useEffect(() => {
+    return () => {
+      if (previewUrl) URL.revokeObjectURL(previewUrl);
+    };
+  }, [previewUrl]);
+
+  useEffect(() => {
+    if (!liveCamOn && previewUrl && visionResult) {
+      drawDetections(previewUrl, visionResult);
+    }
+  }, [liveCamOn, previewUrl, visionResult]);
 
   const announceVisionAlert = (text: string) => {
     const now = Date.now();
@@ -262,10 +287,8 @@ export function GuardPanel({ nightMode, crossings, hazards, onStartBeacon }: Gua
                 if (liveActiveRef.current) {
                   setVisionResult(data);
                   paintOverlay(v, v.videoWidth, v.videoHeight, data);
-                  if (data.threat_level === 'danger') {
-                    announceVisionAlert('Vehicle close ahead. Step back.');
-                  } else if (data.threat_level === 'degraded') {
-                    announceVisionAlert('Vision degraded. Watch the road directly.');
+                  if (data.threat_level === 'danger' || data.threat_level === 'degraded') {
+                    announceVisionAlert(data.advisory);
                   }
                 }
               } catch (err) {
@@ -275,7 +298,7 @@ export function GuardPanel({ nightMode, crossings, hazards, onStartBeacon }: Gua
           }
         }
         if (liveActiveRef.current) {
-          window.setTimeout(() => void loop(), 550);
+          loopTimerRef.current = window.setTimeout(() => void loop(), 550);
         }
       };
       void loop();
@@ -296,7 +319,6 @@ export function GuardPanel({ nightMode, crossings, hazards, onStartBeacon }: Gua
     try {
       const data = await analyzeVisionFrame(file);
       setVisionResult(data);
-      window.setTimeout(() => drawDetections(url, data), 30);
     } catch (err) {
       setVisionErr(err instanceof Error ? err.message : 'Vision check failed.');
     } finally {
@@ -326,20 +348,25 @@ export function GuardPanel({ nightMode, crossings, hazards, onStartBeacon }: Gua
   const toggleBackgroundGuard = async () => {
     if (bgGuardRunning) {
       await stopNativeGuard();
-      setBgGuardRunning(false);
+      onBgGuardChange(false);
       setLastFeedback('Background guard stopped.');
       return;
     }
     if (isAndroidNative()) {
-      const started = await startNativeGuard(crossings, hazards, nightMode);
-      setBgGuardRunning(started);
-      setLastFeedback(
-        started
-          ? `Native background guard armed (${crossings.length} crossings, ${hazards.length} hazards).`
-          : 'Could not start background guard.',
-      );
+      try {
+        const started = await startNativeGuard(crossings, hazards, nightMode);
+        onBgGuardChange(started);
+        setLastFeedback(
+          started
+            ? `Native background guard armed (${crossings.length} crossings, ${hazards.length} hazards).`
+            : 'Could not start background guard.',
+        );
+      } catch (err) {
+        onBgGuardChange(false);
+        setLastFeedback(err instanceof Error ? err.message : 'Location permission required.');
+      }
     } else {
-      setBgGuardRunning(true);
+      onBgGuardChange(true);
       setLastFeedback(
         `Simulated guard armed (${crossings.length} crossings, ${hazards.length} hazards). Install the Android APK for background alerts over Google Maps.`,
       );

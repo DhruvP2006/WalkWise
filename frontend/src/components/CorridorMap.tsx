@@ -157,8 +157,18 @@ export function CorridorMap({
       }
     }
 
-    // Active hazard pins
+    // Active hazard pins (safe DOM popup to prevent XSS)
     for (const h of hazards) {
+      const popupEl = document.createElement('div');
+      const titleEl = document.createElement('strong');
+      titleEl.textContent = HAZARD_LABELS[h.type];
+      const streetEl = document.createElement('div');
+      streetEl.textContent = h.street_name;
+      const confEl = document.createElement('div');
+      confEl.style.opacity = '0.8';
+      confEl.textContent = `Confidence: ${Math.round(h.confidence * 100)}%`;
+      popupEl.append(titleEl, streetEl, confEl);
+
       L.circleMarker([h.lat, h.lon], {
         radius: 7,
         color: '#ffffff',
@@ -166,11 +176,7 @@ export function CorridorMap({
         fillColor: h.type === 'dark_stretch' ? '#b45309' : '#b91c1c',
         fillOpacity: 0.95,
       })
-        .bindPopup(
-          `<strong>${HAZARD_LABELS[h.type]}</strong><br/>${h.street_name}<br/><span style="opacity:.8">Confidence: ${Math.round(
-            h.confidence * 100,
-          )}%</span>`,
-        )
+        .bindPopup(popupEl)
         .addTo(group);
     }
 
