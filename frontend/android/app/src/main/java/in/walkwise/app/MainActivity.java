@@ -6,11 +6,15 @@ import android.os.Bundle;
 import androidx.activity.EdgeToEdge;
 import com.getcapacitor.BridgeActivity;
 import com.getcapacitor.JSObject;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.util.concurrent.Executors;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 public class MainActivity extends BridgeActivity {
     private static final Pattern LAT_LON_PATTERN = Pattern.compile("(-?\\d{1,2}\\.\\d{3,}),\\s*(-?\\d{1,3}\\.\\d{3,})");
+    private static final Pattern SHORT_URL_PATTERN = Pattern.compile("(https://(?:maps\\.app\\.goo\\.gl|goo\\.gl/maps)/\\S+)");
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -25,6 +29,17 @@ public class MainActivity extends BridgeActivity {
         super.onNewIntent(intent);
         setIntent(intent);
         handleIncomingIntent(intent);
+    }
+
+    private void emitSharedPin(double lat, double lon, String label) {
+        JSObject pin = new JSObject();
+        pin.put("lat", lat);
+        pin.put("lon", lon);
+        pin.put("label", label);
+        WalkWiseSafetyPlugin.setPendingSharedPin(pin);
+        if (bridge != null) {
+            runOnUiThread(() -> bridge.triggerJSEvent("walkwise:sharedPin", "window", pin.toString()));
+        }
     }
 
     private void handleIncomingIntent(Intent intent) {
@@ -49,21 +64,50 @@ public class MainActivity extends BridgeActivity {
 
         if (candidate == null) return;
         Matcher m = LAT_LON_PATTERN.matcher(candidate);
-        if (!m.find()) return;
-
-        try {
-            double lat = Double.parseDouble(m.group(1));
-            double lon = Double.parseDouble(m.group(2));
-            JSObject pin = new JSObject();
-            pin.put("lat", lat);
-            pin.put("lon", lon);
-            pin.put("label", label);
-            WalkWiseSafetyPlugin.setPendingSharedPin(pin);
-            if (bridge != null) {
-                bridge.triggerJSEvent("walkwise:sharedPin", "window", pin.toString());
+        if (m.find()) {
+            try {
+                emitSharedPin(Double.parseDouble(m.group(1)), Double.parseDouble(m.group(2)), label);
+            } catch (NumberFormatException ignored) {
+                // Ignore malformed coordinates
             }
-        } catch (NumberFormatException ignored) {
-            // Ignore malformed shared text
+            return;
+        }
+
+        // Resolve Google Maps short share links (maps.app.goo.gl / goo.gl/maps) off the main thread
+        Matcher shortMatch = SHORT_URL_PATTERN.matcher(candidate);
+        if (shortMatch.find()) {
+            final String shortUrl = shortMatch.group(1);
+            final String finalLabel = label;
+            Executors.newSingleThreadExecutor().execute(() -> {
+                HttpURLConnection conn = null;
+                try {
+                    String current = shortUrl;
+                    for (int hop = 0; hop < 3; hop++) {
+                        conn = (HttpURLConnection) new URL(current).openConnection();
+                        conn.setInstanceFollowRedirects(false);
+                        conn.setConnectTimeout(4000);
+                        conn.setReadTimeout(4000);
+                        conn.setRequestMethod("GET");
+                        String loc = conn.getHeaderField("Location");
+                        conn.disconnect();
+                        if (loc == null || loc.isEmpty()) break;
+                        Matcher lm = LAT_LON_PATTERN.matcher(loc);
+                        if (lm.find()) {
+                            emitSharedPin(
+                                Double.parseDouble(lm.group(1)),
+                                Double.parseDouble(lm.group(2)),
+                                finalLabel
+                            );
+                            return;
+                        }
+                        current = loc;
+                    }
+                } catch (Exception ignored) {
+                    // Offline or redirect blocked
+                } finally {
+                    if (conn != null) conn.disconnect();
+                }
+            });
         }
     }
 }

@@ -1,25 +1,63 @@
 package in.walkwise.app;
 
+import android.Manifest;
 import android.content.Context;
 import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.hardware.camera2.CameraCharacteristics;
 import android.hardware.camera2.CameraManager;
 import android.os.Build;
+import androidx.core.content.ContextCompat;
 import com.getcapacitor.JSObject;
+import com.getcapacitor.PermissionState;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
+import com.getcapacitor.annotation.Permission;
+import com.getcapacitor.annotation.PermissionCallback;
 
-@CapacitorPlugin(name = "WalkWiseSafety")
+@CapacitorPlugin(
+    name = "WalkWiseSafety",
+    permissions = {
+        @Permission(
+            alias = "location",
+            strings = {Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION}
+        )
+    }
+)
 public class WalkWiseSafetyPlugin extends Plugin {
-    private static JSObject pendingSharedPin = null;
+    private static volatile JSObject pendingSharedPin = null;
 
     public static void setPendingSharedPin(JSObject pin) {
         pendingSharedPin = pin;
     }
 
+    private boolean hasLocationPermission(Context ctx) {
+        return ContextCompat.checkSelfPermission(ctx, Manifest.permission.ACCESS_FINE_LOCATION)
+            == PackageManager.PERMISSION_GRANTED;
+    }
+
     @PluginMethod
     public void startGuard(PluginCall call) {
+        Context ctx = getContext();
+        if (!hasLocationPermission(ctx)) {
+            requestPermissionForAlias("location", call, "locationPermsCallback");
+            return;
+        }
+        launchGuardService(call);
+    }
+
+    @PermissionCallback
+    private void locationPermsCallback(PluginCall call) {
+        if (getPermissionState("location") == PermissionState.GRANTED || hasLocationPermission(getContext())) {
+            launchGuardService(call);
+        } else {
+            call.reject("Location permission is required for background crossing alerts.");
+        }
+    }
+
+    private void launchGuardService(PluginCall call) {
         Context ctx = getContext();
         Intent svc = new Intent(ctx, WalkWiseSafetyService.class);
         svc.putExtra(WalkWiseSafetyService.EXTRA_CROSSINGS, call.getString("crossingsJson", "[]"));
@@ -37,16 +75,17 @@ public class WalkWiseSafetyPlugin extends Plugin {
 
     @PluginMethod
     public void updateWatchlist(PluginCall call) {
+        // Never start a foreground service silently when the user hasn't enabled Guard
+        if (!WalkWiseSafetyService.isRunning || !hasLocationPermission(getContext())) {
+            call.resolve();
+            return;
+        }
         Context ctx = getContext();
         Intent svc = new Intent(ctx, WalkWiseSafetyService.class);
         svc.putExtra(WalkWiseSafetyService.EXTRA_CROSSINGS, call.getString("crossingsJson", "[]"));
         svc.putExtra(WalkWiseSafetyService.EXTRA_HAZARDS, call.getString("hazardsJson", "[]"));
         svc.putExtra(WalkWiseSafetyService.EXTRA_NIGHT_MODE, Boolean.TRUE.equals(call.getBoolean("nightMode", false)));
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            ctx.startForegroundService(svc);
-        } else {
-            ctx.startService(svc);
-        }
+        ctx.startService(svc);
         call.resolve();
     }
 
@@ -72,12 +111,21 @@ public class WalkWiseSafetyPlugin extends Plugin {
         boolean enabled = Boolean.TRUE.equals(call.getBoolean("enabled", false));
         try {
             CameraManager cm = (CameraManager) getContext().getSystemService(Context.CAMERA_SERVICE);
-            if (cm != null && cm.getCameraIdList().length > 0) {
-                cm.setTorchMode(cm.getCameraIdList()[0], enabled);
+            if (cm != null) {
+                for (String camId : cm.getCameraIdList()) {
+                    CameraCharacteristics chars = cm.getCameraCharacteristics(camId);
+                    Boolean hasFlash = chars.get(CameraCharacteristics.FLASH_INFO_AVAILABLE);
+                    Integer facing = chars.get(CameraCharacteristics.LENS_FACING);
+                    if (Boolean.TRUE.equals(hasFlash) && Integer.valueOf(CameraCharacteristics.LENS_FACING_BACK).equals(facing)) {
+                        cm.setTorchMode(camId, enabled);
+                        JSObject ret = new JSObject();
+                        ret.put("enabled", enabled);
+                        call.resolve(ret);
+                        return;
+                    }
+                }
             }
-            JSObject ret = new JSObject();
-            ret.put("enabled", enabled);
-            call.resolve(ret);
+            call.reject("No rear flash torch available on this device.");
         } catch (Exception ex) {
             call.reject("Torch unavailable: " + ex.getMessage());
         }

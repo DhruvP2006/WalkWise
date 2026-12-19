@@ -41,6 +41,7 @@ public class WalkWiseSafetyService extends Service implements SensorEventListene
     public static final String EXTRA_CROSSINGS = "crossings_json";
     public static final String EXTRA_HAZARDS = "hazards_json";
     public static final String EXTRA_NIGHT_MODE = "night_mode";
+    public static volatile boolean isRunning = false;
 
     private static final int BG_NOTIF_ID = 101;
     private static final int ALERT_NOTIF_ID = 102;
@@ -102,6 +103,11 @@ public class WalkWiseSafetyService extends Service implements SensorEventListene
             .setPriority(NotificationCompat.PRIORITY_LOW)
             .build();
 
+        if (!hasLocationPermission()) {
+            stopSelf();
+            return START_NOT_STICKY;
+        }
+
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             startForeground(
                 BG_NOTIF_ID,
@@ -112,6 +118,7 @@ public class WalkWiseSafetyService extends Service implements SensorEventListene
             startForeground(BG_NOTIF_ID, notification);
         }
 
+        isRunning = true;
         registerSensors();
         return START_STICKY;
     }
@@ -291,6 +298,7 @@ public class WalkWiseSafetyService extends Service implements SensorEventListene
 
     @Override
     public void onDestroy() {
+        isRunning = false;
         if (sensorManager != null) sensorManager.unregisterListener(this);
         if (locationManager != null) locationManager.removeUpdates(this);
         super.onDestroy();
