@@ -1,1 +1,1 @@
-{"root":["./src/app.tsx","./src/api.ts","./src/main.tsx","./src/types.ts","./src/components/auditpanel.tsx","./src/components/corridormap.tsx","./src/components/guardpanel.tsx","./src/components/hazardspanel.tsx"],"version":"5.9.3"}
+{"root":["./src/app.tsx","./src/api.ts","./src/main.tsx","./src/types.ts","./src/components/auditpanel.tsx","./src/components/corridormap.tsx","./src/components/guardpanel.tsx","./src/components/hazardspanel.tsx","./src/components/placesearchinput.tsx"],"version":"5.9.3"}

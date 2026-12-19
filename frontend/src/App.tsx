@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
   AlertTriangle,
+  ArrowUpDown,
   FileBarChart2,
+  LocateFixed,
   Moon,
   Navigation,
   PhoneCall,
@@ -27,8 +29,10 @@ import {
   fetchCorridors,
   fetchHazards,
   voteHazard,
+  type PlaceResult,
 } from './api';
 import { CorridorMap } from './components/CorridorMap';
+import { PlaceSearchInput } from './components/PlaceSearchInput';
 import { GuardPanel } from './components/GuardPanel';
 import { HazardsPanel } from './components/HazardsPanel';
 import { AuditPanel } from './components/AuditPanel';
@@ -64,6 +68,10 @@ export function App() {
 
   const [origin, setOrigin] = useState<[number, number] | null>(null);
   const [dest, setDest] = useState<[number, number] | null>(null);
+  const [originQuery, setOriginQuery] = useState('');
+  const [destQuery, setDestQuery] = useState('');
+  const [focusPoint, setFocusPoint] = useState<[number, number] | null>(null);
+  const [searchNotice, setSearchNotice] = useState<string | null>(null);
   const [pickTarget, setPickTarget] = useState<'origin' | 'dest' | 'hazard'>('dest');
 
   const [comparison, setComparison] = useState<RouteCompareResponse | null>(null);
@@ -188,6 +196,8 @@ export function App() {
 
   const handleCorridorChange = (nextName: string) => {
     setCorridorName(nextName);
+    setOriginQuery('');
+    setDestQuery('');
     const meta = corridors.find((c) => c.name === nextName);
     if (meta) {
       const od = presetOdForCorridor(meta);
@@ -197,12 +207,63 @@ export function App() {
     }
   };
 
+  const handleSelectOrigin = (place: PlaceResult) => {
+    setOriginQuery(place.name);
+    setFocusPoint([place.lat, place.lon]);
+    if (place.corridor && place.corridor !== corridorName) {
+      setCorridorName(place.corridor);
+      setSearchNotice(`Switched area to match ${place.name}.`);
+      setTimeout(() => setSearchNotice(null), 3200);
+    } else if (place.corridor === null) {
+      setSearchNotice(`${place.name} is outside the 4 pilot corridors — showing map preview.`);
+      setTimeout(() => setSearchNotice(null), 4500);
+    }
+    setOrigin([place.lat, place.lon]);
+  };
+
+  const handleSelectDest = (place: PlaceResult) => {
+    setDestQuery(place.name);
+    setFocusPoint([place.lat, place.lon]);
+    if (place.corridor && place.corridor !== corridorName) {
+      setCorridorName(place.corridor);
+      setSearchNotice(`Switched area to match ${place.name}.`);
+      setTimeout(() => setSearchNotice(null), 3200);
+    } else if (place.corridor === null) {
+      setSearchNotice(`${place.name} is outside the 4 pilot corridors — showing map preview.`);
+      setTimeout(() => setSearchNotice(null), 4500);
+    }
+    setDest([place.lat, place.lon]);
+  };
+
+  const handleSwapEndpoints = () => {
+    setOrigin(dest);
+    setDest(origin);
+    setOriginQuery(destQuery);
+    setDestQuery(originQuery);
+  };
+
+  const handleUseMyLocation = () => {
+    if (!('geolocation' in navigator)) return;
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        setOrigin([Number(pos.coords.latitude.toFixed(6)), Number(pos.coords.longitude.toFixed(6))]);
+        setOriginQuery('My location');
+      },
+      () => {
+        // leave current start untouched if denied
+      },
+      { enableHighAccuracy: true, timeout: 6000 },
+    );
+  };
+
   const handleMapPick = (lat: number, lon: number) => {
     if (pickTarget === 'origin') {
       setOrigin([lat, lon]);
+      setOriginQuery(`${lat.toFixed(4)}, ${lon.toFixed(4)}`);
       setPickTarget('dest');
     } else if (pickTarget === 'dest') {
       setDest([lat, lon]);
+      setDestQuery(`${lat.toFixed(4)}, ${lon.toFixed(4)}`);
     } else {
       setPendingHazardLoc([lat, lon]);
     }
@@ -318,6 +379,7 @@ export function App() {
             hazards={hazards}
             nightMode={nightMode}
             pickTarget={tab === 'hazards' ? 'hazard' : pickTarget}
+            focusPoint={focusPoint}
             onMapPick={handleMapPick}
           />
         </div>
@@ -409,38 +471,55 @@ export function App() {
                       )}
                     </div>
 
-                    {/* Simple Start / Destination toggles */}
-                    <div className="grid grid-cols-2 gap-2">
-                      <button
-                        type="button"
-                        aria-pressed={pickTarget === 'origin'}
-                        onClick={() => setPickTarget('origin')}
-                        className="ww-transition flex items-center gap-2 rounded-xl px-3 py-2.5 text-left text-xs font-semibold"
-                        style={{
-                          background: pickTarget === 'origin' ? 'var(--surface-muted)' : 'var(--surface)',
-                          border: `1.5px solid ${pickTarget === 'origin' ? 'var(--ink)' : 'var(--border)'}`,
-                        }}
-                      >
-                        <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[11px] font-bold" style={{ background: 'var(--ink)', color: 'var(--bg)' }}>
-                          A
-                        </span>
-                        <span className="leading-tight">Move Start</span>
-                      </button>
-                      <button
-                        type="button"
-                        aria-pressed={pickTarget === 'dest'}
-                        onClick={() => setPickTarget('dest')}
-                        className="ww-transition flex items-center gap-2 rounded-xl px-3 py-2.5 text-left text-xs font-semibold"
-                        style={{
-                          background: pickTarget === 'dest' ? 'var(--surface-muted)' : 'var(--surface)',
-                          border: `1.5px solid ${pickTarget === 'dest' ? 'var(--safest)' : 'var(--border)'}`,
-                        }}
-                      >
-                        <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[11px] font-bold" style={{ background: 'var(--safest)', color: '#fff' }}>
-                          B
-                        </span>
-                        <span className="leading-tight">Move End</span>
-                      </button>
+                    {/* Google-Maps-style Street Search (100% offline corridor index) */}
+                    <div className="space-y-2">
+                      <PlaceSearchInput
+                        corridor={corridorName}
+                        badge="A"
+                        badgeColor="var(--ink)"
+                        label="Start street"
+                        placeholder="Start street (e.g. Hill Road)"
+                        value={originQuery}
+                        onValueChange={setOriginQuery}
+                        onSelect={handleSelectOrigin}
+                        onFocusField={() => setPickTarget('origin')}
+                      />
+                      <PlaceSearchInput
+                        corridor={corridorName}
+                        badge="B"
+                        badgeColor="var(--safest)"
+                        label="Destination street"
+                        placeholder="Search landmark, station, or street"
+                        value={destQuery}
+                        onValueChange={setDestQuery}
+                        onSelect={handleSelectDest}
+                        onFocusField={() => setPickTarget('dest')}
+                      />
+                      {searchNotice && (
+                        <p className="rounded-lg px-2.5 py-1.5 text-xs font-medium" style={{ background: 'var(--balanced-bg)', color: 'var(--balanced)' }}>
+                          {searchNotice}
+                        </p>
+                      )}
+                      <div className="grid grid-cols-2 gap-2">
+                        <button
+                          type="button"
+                          onClick={handleUseMyLocation}
+                          className="ww-transition flex items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold"
+                          style={{ background: 'var(--surface)', color: 'var(--ink)', border: '1px solid var(--border)' }}
+                        >
+                          <LocateFixed className="h-3.5 w-3.5" aria-hidden="true" />
+                          My location
+                        </button>
+                        <button
+                          type="button"
+                          onClick={handleSwapEndpoints}
+                          className="ww-transition flex items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold"
+                          style={{ background: 'var(--surface)', color: 'var(--ink)', border: '1px solid var(--border)' }}
+                        >
+                          <ArrowUpDown className="h-3.5 w-3.5" aria-hidden="true" />
+                          Swap A / B
+                        </button>
+                      </div>
                     </div>
 
                     {/* Night / Women's-safety controls + 112 SOS */}

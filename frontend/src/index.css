@@ -145,10 +145,18 @@ li {
   animation: ww-pulse 1.8s ease-in-out infinite;
 }
 
-/* Leaflet overrides matching warm/night canvas */
+/* Leaflet overrides matching warm/night canvas (keyless OSM tiles) */
 .leaflet-container {
   background: var(--surface-muted);
   font-family: inherit;
+}
+
+.leaflet-tile-pane {
+  filter: grayscale(0.45) contrast(0.95) brightness(1.03) sepia(0.08);
+}
+
+[data-theme="night"] .leaflet-tile-pane {
+  filter: invert(0.92) hue-rotate(180deg) brightness(0.88) contrast(0.95) saturate(0.45);
 }
 
 .leaflet-control-attribution {

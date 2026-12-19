@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react';
-import { BellRing, Bus, Eye, MapPinOff, Smartphone, SunMedium, Volume2 } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { BellRing, Bus, Camera, Eye, MapPinOff, Smartphone, SunMedium, Volume2 } from 'lucide-react';
+import { analyzeVisionFrame, type VisionAnalysisResponse } from '../api';
 
 interface GuardPanelProps {
   nightMode: boolean;
@@ -127,6 +128,67 @@ export function GuardPanel({ nightMode, onStartBeacon }: GuardPanelProps) {
   const [liveSensorsOn, setLiveSensorsOn] = useState(false);
   const [livePitch, setLivePitch] = useState<number | null>(null);
   const [lastFeedback, setLastFeedback] = useState<string | null>(null);
+  const [visionResult, setVisionResult] = useState<VisionAnalysisResponse | null>(null);
+  const [visionBusy, setVisionBusy] = useState(false);
+  const [visionErr, setVisionErr] = useState<string | null>(null);
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+
+  const drawDetections = (url: string, data: VisionAnalysisResponse) => {
+    const img = new Image();
+    img.onload = () => {
+      const canvas = canvasRef.current;
+      if (!canvas) return;
+      canvas.width = img.naturalWidth;
+      canvas.height = img.naturalHeight;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return;
+      ctx.drawImage(img, 0, 0);
+      // Forward path danger corridor
+      const w = canvas.width;
+      const h = canvas.height;
+      ctx.strokeStyle = 'rgba(245, 158, 11, 0.75)';
+      ctx.setLineDash([8, 6]);
+      ctx.lineWidth = Math.max(2, w / 300);
+      ctx.strokeRect(w * 0.2, h * 0.5, w * 0.6, h * 0.5);
+      ctx.setLineDash([]);
+      for (const d of data.detections) {
+        const [x1, y1, x2, y2] = d.bbox;
+        ctx.strokeStyle = d.in_path_corridor ? '#dc2626' : '#1d4ed8';
+        ctx.lineWidth = Math.max(2, w / 220);
+        ctx.strokeRect(x1, y1, x2 - x1, y2 - y1);
+        const tag = `${d.label} ${Math.round(d.confidence * 100)}%`;
+        const fs = Math.max(12, Math.round(w / 42));
+        ctx.font = `700 ${fs}px sans-serif`;
+        const tw = ctx.measureText(tag).width + 10;
+        ctx.fillStyle = d.in_path_corridor ? '#dc2626' : '#1d4ed8';
+        ctx.fillRect(x1, Math.max(0, y1 - fs - 6), tw, fs + 6);
+        ctx.fillStyle = '#ffffff';
+        ctx.fillText(tag, x1 + 5, Math.max(fs, y1 - 5));
+      }
+    };
+    img.src = url;
+  };
+
+  const handleVisionFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (previewUrl) URL.revokeObjectURL(previewUrl);
+    const url = URL.createObjectURL(file);
+    setPreviewUrl(url);
+    setVisionBusy(true);
+    setVisionErr(null);
+    try {
+      const data = await analyzeVisionFrame(file);
+      setVisionResult(data);
+      window.setTimeout(() => drawDetections(url, data), 30);
+    } catch (err) {
+      setVisionErr(err instanceof Error ? err.message : 'Vision check failed.');
+    } finally {
+      setVisionBusy(false);
+    }
+  };
 
   const scenario = SCENARIOS.find((s) => s.id === selectedId) ?? SCENARIOS[0];
   const effectiveScenario: Scenario =
@@ -279,6 +341,81 @@ export function GuardPanel({ nightMode, onStartBeacon }: GuardPanelProps) {
           {liveSensorsOn ? 'On' : 'Off'}
         </button>
       </div>
+
+      {/* Event-triggered Forward Vision check (YOLOX-Nano ONNX + Quality Gate) */}
+      <section
+        className="space-y-3 rounded-xl p-3.5"
+        style={{ background: 'var(--surface)', border: '1px solid var(--border)' }}
+      >
+        <div className="flex items-start justify-between gap-2">
+          <div>
+            <h3 className="text-sm font-semibold">Forward Vision Check</h3>
+            <p className="mt-0.5 text-xs" style={{ color: 'var(--ink-muted)' }}>
+              Test a street photo with YOLOX-Nano (Apache-2.0) + dark/rain quality gate.
+            </p>
+          </div>
+        </div>
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept="image/*"
+          capture="environment"
+          onChange={handleVisionFile}
+          className="sr-only"
+          aria-label="Upload street photo for hazard check"
+        />
+        <button
+          type="button"
+          disabled={visionBusy}
+          onClick={() => fileInputRef.current?.click()}
+          className="ww-transition ww-press flex w-full items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold"
+          style={{ background: 'var(--surface-muted)', color: 'var(--ink)', border: '1px solid var(--border-strong)' }}
+        >
+          <Camera className="h-4 w-4" aria-hidden="true" />
+          {visionBusy ? 'Analyzing frame...' : 'Check Street Photo / Camera'}
+        </button>
+        {visionErr && <p className="text-xs font-medium" style={{ color: 'var(--danger)' }}>{visionErr}</p>}
+        {visionResult && (
+          <div className="space-y-2">
+            <canvas
+              ref={canvasRef}
+              className="w-full rounded-lg border"
+              style={{ borderColor: 'var(--border)' }}
+              aria-label="Forward vision detections overlay"
+            />
+            <div className="flex items-center justify-between text-xs tabular-nums">
+              <span
+                className="rounded px-2 py-0.5 font-bold uppercase"
+                style={{
+                  background:
+                    visionResult.threat_level === 'danger'
+                      ? 'var(--danger-bg)'
+                      : visionResult.threat_level === 'degraded' || visionResult.threat_level === 'caution'
+                        ? 'var(--warn-bg)'
+                        : 'var(--safest-bg)',
+                  color:
+                    visionResult.threat_level === 'danger'
+                      ? 'var(--danger)'
+                      : visionResult.threat_level === 'degraded' || visionResult.threat_level === 'caution'
+                        ? 'var(--warn)'
+                        : 'var(--safest)',
+                }}
+              >
+                {visionResult.threat_level}
+              </span>
+              <span style={{ color: 'var(--ink-muted)' }}>
+                {visionResult.detections.length} objs · {visionResult.latency_ms} ms
+              </span>
+            </div>
+            <p className="text-xs" style={{ color: 'var(--ink-secondary)' }}>
+              {visionResult.advisory}
+            </p>
+            <p className="text-[11px] tabular-nums" style={{ color: 'var(--ink-muted)' }}>
+              Luma {visionResult.quality.mean_luma} · Glare {Math.round(visionResult.quality.glare_ratio * 100)}% · Blur var {visionResult.quality.blur_variance}
+            </p>
+          </div>
+        )}
+      </section>
 
       {/* Scenario simulator for easy testing */}
       <div>
