@@ -77,7 +77,7 @@ WalkWise is engineered for <strong>safety without surveillance</strong>: all ste
 
 ---
 
-## 3. System Design & Flowcharts
+## 3. How It Works (System Design & Architecture)
 
 ### A. End-to-End Edge-First Architecture
 
@@ -174,17 +174,18 @@ Push-Location frontend; npx cap sync android; cd android; .\gradlew.bat assemble
 
 ---
 
-## 5. Data & Models (Verified Licences)
+## 5. Data & Components (Verified Licences & Cost)
 
-| Asset | Licence | Role & Verified Size |
-| :--- | :--- | :--- |
-| **OpenStreetMap Extracts** (Bandra–Hill Rd, Dadar–Parel, Andheri–WEH, Rural Panvel NH-48) | ODbL | Offline compiled graphs: `758.3 KB`, `405.1 KB`, `600.2 KB`, `130.8 KB` |
-| **YOLOX-Nano (`yolox_nano.onnx`)** | Apache-2.0 | `3.49 MB` edge detector (vehicles, pedestrians & stray animals via ONNX Runtime) |
-| **Municipal Hazards (`municipal_hazards.onnx`)** | MIT weights (`Ank0805/waste-pothole-manhole-detection`, HF; exported via AGPL Ultralytics CLI) | `10.13 MB` ONNX detector for `waste_pile`, `pothole`, and `open_manhole` *(no Mumbai mAP published yet — runtime uses MIT `onnxruntime`)* |
-| **EfficientDet-Lite0 INT8 (`.tflite`)** | Apache-2.0 | `4.39 MB` quantized TFLite/LiteRT detector staged for Android |
-| **Mumbai Traffic Police / BIGRS (2023) & MoRTH (2024)** | Public Reports | Empirical crash evidence (`40%` Mumbai pedestrian deaths, `54%` hit-and-runs) |
-| **Seeded Hazards (`data/hazards/seeded_mumbai.json`)** | PoC Sample | 6 corridor-snapped sample pins for Day-1 demonstration |
-| **Ambient Watch Pack (`android/.../assets/ambient_watch.json`)** | Derived (ODbL + PoC) | `119 KB` offline bundle: 1,205 high-conflict crossings (`C ≥ 0.5`) + 6 hazards |
+| Asset | Licence | Cost | Role & Verified Size |
+| :--- | :--- | :---: | :--- |
+| **OpenStreetMap Extracts** (Bandra–Hill Rd, Dadar–Parel, Andheri–WEH, Rural Panvel NH-48) | ODbL | ₹0 | Offline compiled graphs: `758.3 KB`, `405.1 KB`, `600.2 KB`, `130.8 KB` |
+| **YOLOX-Nano (`yolox_nano.onnx`)** | Apache-2.0 | ₹0 | `3.49 MB` edge detector (vehicles, pedestrians & stray animals via ONNX Runtime) |
+| **Municipal Hazards (`municipal_hazards.onnx`)** | MIT weights (`Ank0805/waste-pothole-manhole-detection`, HF; exported via AGPL Ultralytics CLI) | ₹0 | `10.13 MB` ONNX detector for `waste_pile`, `pothole`, and `open_manhole` *(no Mumbai mAP published yet — runtime uses MIT `onnxruntime`)* |
+| **EfficientDet-Lite0 INT8 (`.tflite`)** | Apache-2.0 | ₹0 | `4.39 MB` quantized TFLite/LiteRT detector staged for Android |
+| **Mumbai Traffic Police / BIGRS (2023) & MoRTH (2024)** | Public Reports | ₹0 | Empirical crash evidence (`40%` Mumbai pedestrian deaths, `54%` hit-and-runs) |
+| **Seeded Hazards (`data/hazards/seeded_mumbai.json`)** | PoC Sample | ₹0 | 6 corridor-snapped sample pins for Day-1 demonstration |
+| **Ambient Watch Pack (`android/.../assets/ambient_watch.json`)** | Derived (ODbL + PoC) | ₹0 | `119 KB` offline bundle: 1,205 high-conflict crossings (`C ≥ 0.5`) + 6 hazards |
+| **Optional Single-Ward Sync VPS** *(post-pilot)* | Cloud Infra | `< ₹15,000` / 3 mo | Optional FastAPI + SQLite sync server (offline routing & guard cost ₹0/user) |
 
 ---
 
@@ -216,3 +217,20 @@ Push-Location frontend; npx cap sync android; cd android; .\gradlew.bat assemble
 <p align="justify">
 <strong>OSM Tag Sparsity:</strong> Even in Mumbai, <code>lit=*</code> drops from 27.5% (Bandra) to 0.4% (Andheri) and 0.0% (Rural Panvel NH-48). WalkWise never labels sparse lanes "Safe"; it triggers <em>"Insufficient Night Data — Prefer Main Arterials."</em> <strong>Vision &amp; Field Validation:</strong> Current metrics verify the deterministic Frame Quality Gate (5/5) and dual-ONNX inference latency; real Mumbai monsoon-street mAP/F1 validation and physical multi-OEM Android walk tests are next on the roadmap. <strong>Urban Building Search:</strong> OSM Nominatim does not index most private Indian apartment societies; solved via <strong>Share-from-Google-Maps</strong> (<code>geo:</code> / HTTPS-allowlisted <code>maps.app.goo.gl</code>) into WalkWise. <strong>Deployment Owner &amp; Pilot Cost:</strong> <strong>BMC (Ward H/West)</strong> &amp; <strong>Mumbai Traffic Police</strong> via <code>IRC:103</code> exports. Offline routing/guard: <strong>₹0/user</strong>; 3-month single-ward sync VPS: <strong>&lt; ₹15,000</strong>.
 </p>
+
+---
+
+## 7. Demo and Pitch Links
+
+- **Demo Video (`76s`, `1920×1080`, 30fps):** [docs/demo/walkwise-demo.mp4](docs/demo/walkwise-demo.mp4) *(upload to Google Drive with view access before final submission)*
+- **Pitch Deck (`≤ 10 slides`, PDF/PPT, `≤ 50 MB`):** *[Add your Google Drive pitch deck link here before submitting]*
+- **Detailed Plain-English Guide:** [docs/WALKWISE_COMPLETE_GUIDE_ELI5.md](docs/WALKWISE_COMPLETE_GUIDE_ELI5.md)
+
+---
+
+## 8. Team
+
+| Member | Role & Contributions |
+| :--- | :--- |
+| **Dhruv** (`@DhruvP2006`) | System architecture, offline A* routing engine, FastAPI + SQLite backend, React/Capacitor mobile UI, native Android ForegroundService & Quick Settings Tile, dual-ONNX vision pipeline, benchmarks & demo |
+| *[Add teammate name, if any]* | *[Role & responsibilities]* |
