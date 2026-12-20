@@ -19,7 +19,9 @@ import android.location.LocationListener;
 import android.location.LocationManager;
 import android.net.Uri;
 import android.os.Build;
+import android.os.Handler;
 import android.os.IBinder;
+import android.os.Looper;
 import android.os.VibrationEffect;
 import android.os.Vibrator;
 import android.speech.tts.TextToSpeech;
@@ -92,6 +94,9 @@ public class WalkWiseSafetyService extends Service implements SensorEventListene
     private long lastFallAlertAt = 0L;
     private TextToSpeech tts;
     private boolean ttsReady = false;
+    private final Handler sosHandler = new Handler(Looper.getMainLooper());
+    private Runnable sosTickRunnable = null;
+    private int sosSecondsLeft = 0;
 
     @Override
     public void onCreate() {
@@ -132,6 +137,7 @@ public class WalkWiseSafetyService extends Service implements SensorEventListene
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
         if (intent != null && ACTION_CANCEL_SOS.equals(intent.getAction())) {
+            cancelFallCountdown();
             NotificationManager nm = getSystemService(NotificationManager.class);
             if (nm != null) nm.cancel(SOS_NOTIF_ID);
             if (tts != null && ttsReady) tts.stop();
@@ -220,7 +226,6 @@ public class WalkWiseSafetyService extends Service implements SensorEventListene
                 2000
             );
         } catch (Exception ignored) {
-            // Keep service alive even if asset is unavailable
         }
     }
 
@@ -248,7 +253,6 @@ public class WalkWiseSafetyService extends Service implements SensorEventListene
                 }
             }
         } catch (Exception ignored) {
-            // Keep service alive even if malformed JSON passed
         }
 
         try {
@@ -274,7 +278,6 @@ public class WalkWiseSafetyService extends Service implements SensorEventListene
                 }
             }
         } catch (Exception ignored) {
-            // Ignore malformed hazard list
         }
     }
 
@@ -302,7 +305,6 @@ public class WalkWiseSafetyService extends Service implements SensorEventListene
                     this
                 );
             } catch (SecurityException ignored) {
-                // Permission revoked mid-session
             }
         }
     }
@@ -354,7 +356,15 @@ public class WalkWiseSafetyService extends Service implements SensorEventListene
         }
     }
 
-    private void fireFallSosNotification() {
+    private void cancelFallCountdown() {
+        if (sosTickRunnable != null) {
+            sosHandler.removeCallbacks(sosTickRunnable);
+            sosTickRunnable = null;
+        }
+        sosSecondsLeft = 0;
+    }
+
+    private void postFallNotification(int secondsLeft) {
         Intent cancelIntent = new Intent(this, WalkWiseSafetyService.class);
         cancelIntent.setAction(ACTION_CANCEL_SOS);
         PendingIntent cancelPi = PendingIntent.getService(
@@ -365,21 +375,31 @@ public class WalkWiseSafetyService extends Service implements SensorEventListene
         PendingIntent callPi = PendingIntent.getActivity(
             this, 202, callIntent, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
         );
+        String body = secondsLeft > 0
+            ? "Opening emergency dialer (112) in " + secondsLeft + "s. Tap I'm okay to cancel."
+            : "Tap Call 112 for immediate help.";
         NotificationCompat.Builder b = new NotificationCompat.Builder(this, CHANNEL_ALERT)
             .setContentTitle("Possible fall or crash detected")
-            .setContentText("Are you okay? Tap Call 112 for help or Dismiss if safe.")
+            .setContentText(body)
             .setSmallIcon(android.R.drawable.ic_dialog_alert)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setCategory(NotificationCompat.CATEGORY_ALARM)
+            .setOnlyAlertOnce(secondsLeft < 15)
             .addAction(android.R.drawable.ic_menu_call, "Call 112", callPi)
             .addAction(android.R.drawable.ic_menu_close_clear_cancel, "I'm okay", cancelPi)
             .setAutoCancel(true);
         NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
         if (nm != null) nm.notify(SOS_NOTIF_ID, b.build());
+    }
+
+    private void fireFallSosNotification() {
+        cancelFallCountdown();
+        sosSecondsLeft = 15;
+        postFallNotification(sosSecondsLeft);
         speakCue(
-            "Possible fall detected. Check your phone or call 112.",
-            "गिरने या टक्कर का संकेत मिला। अगर ठीक न हों तो 112 पर कॉल करें।",
-            "पडण्याचा किंवा अपघाताचा इशारा. मदत हवी असल्यास 112 वर कॉल करा."
+            "Possible fall detected. Opening emergency dialer in 15 seconds unless you cancel.",
+            "गिरने या टक्कर का संकेत मिला। रद्द न करने पर 15 सेकंड में 112 डायल खुलेगा।",
+            "पडण्याचा इशारा. रद्द न केल्यास 15 सेकंदांत 112 डायल उघडेल."
         );
         Vibrator v = (Vibrator) getSystemService(Context.VIBRATOR_SERVICE);
         if (v != null && v.hasVibrator()) {
@@ -389,6 +409,26 @@ public class WalkWiseSafetyService extends Service implements SensorEventListene
                 v.vibrate(SOS_PATTERN, -1);
             }
         }
+        sosTickRunnable = new Runnable() {
+            @Override
+            public void run() {
+                sosSecondsLeft -= 1;
+                if (sosSecondsLeft > 0) {
+                    postFallNotification(sosSecondsLeft);
+                    sosHandler.postDelayed(this, 1000L);
+                } else {
+                    postFallNotification(0);
+                    Intent callIntent = new Intent(Intent.ACTION_DIAL, Uri.parse("tel:112"));
+                    callIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                    try {
+                        startActivity(callIntent);
+                    } catch (Exception ignored) {
+                    }
+                    sosTickRunnable = null;
+                }
+            }
+        };
+        sosHandler.postDelayed(sosTickRunnable, 1000L);
     }
 
     @Override
@@ -481,6 +521,7 @@ public class WalkWiseSafetyService extends Service implements SensorEventListene
     @Override
     public void onDestroy() {
         isRunning = false;
+        cancelFallCountdown();
         if (sensorManager != null) sensorManager.unregisterListener(this);
         if (locationManager != null) locationManager.removeUpdates(this);
         if (tts != null) {

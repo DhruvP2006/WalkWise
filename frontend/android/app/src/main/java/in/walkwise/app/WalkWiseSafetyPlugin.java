@@ -137,6 +137,16 @@ public class WalkWiseSafetyPlugin extends Plugin {
     }
 
     @PluginMethod
+    public void cancelSos(PluginCall call) {
+        if (WalkWiseSafetyService.isRunning) {
+            Intent svc = new Intent(getContext(), WalkWiseSafetyService.class);
+            svc.setAction(WalkWiseSafetyService.ACTION_CANCEL_SOS);
+            getContext().startService(svc);
+        }
+        call.resolve();
+    }
+
+    @PluginMethod
     public void openBatterySettings(PluginCall call) {
         try {
             Intent intent = new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS);

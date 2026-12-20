@@ -418,10 +418,12 @@ export function App() {
     return `https://www.google.com/maps/dir/?${params.toString()}`;
   };
 
-  // Keep native Android background service synced with current route crossings & hazards
   useEffect(() => {
     if (!activeRoute) return;
-    void syncNativeWatchlist(activeRoute.crossings, hazards, nightMode);
+    const riderMode = localStorage.getItem('ww_rider') === '1';
+    const rawLang = localStorage.getItem('ww_lang');
+    const lang = rawLang === 'hi' || rawLang === 'mr' ? rawLang : 'en';
+    void syncNativeWatchlist(activeRoute.crossings, hazards, nightMode, riderMode, lang);
   }, [activeRoute, hazards, nightMode]);
 
   const navItems: { id: AppTab; label: string; Icon: typeof Navigation }[] = [
@@ -433,7 +435,6 @@ export function App() {
 
   return (
     <div className="flex h-dvh flex-col overflow-hidden" style={{ background: 'var(--bg)', color: 'var(--ink)' }}>
-      {/* Top Swiss Chrome */}
       <header
         className="flex shrink-0 items-center justify-between px-4 py-2.5"
         style={{

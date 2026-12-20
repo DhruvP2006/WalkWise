@@ -504,13 +504,13 @@ class LightingSampleRequest(BaseModel):
 
 @app.post("/api/lighting/report", status_code=201)
 def report_lighting_sample(req: LightingSampleRequest) -> dict[str, object]:
-    """Record an anonymous rounded (~55m cell) ambient light sample — zero PII."""
+    """Record an anonymous ~55m rounded ambient light reading."""
     return STORE.record_lighting_sample(req.lat, req.lon, req.lux)
 
 
 @app.get("/api/lighting/summary")
 def lighting_summary() -> dict[str, object]:
-    """Return aggregated anonymous street-lighting cells filling OSM lit=* gaps."""
+    """Return aggregated street-lighting cells."""
     cells = STORE.get_lighting_summary()
     return {"privacy": "Anonymous ~55m rounded cells only — zero PII", "cells": cells}
 

@@ -8,6 +8,7 @@ interface WalkWiseSafetyNative {
   updateWatchlist(opts: { crossingsJson: string; hazardsJson: string; nightMode: boolean; riderMode?: boolean; lang?: AlertLang }): Promise<void>;
   stopGuard(): Promise<{ running: boolean }>;
   triggerSosAlert(opts: { title: string; body: string }): Promise<void>;
+  cancelSos(): Promise<void>;
   setTorchBeacon(opts: { enabled: boolean }): Promise<{ enabled: boolean }>;
   openBatterySettings(): Promise<void>;
   consumePendingSharedPin(): Promise<{ hasPin: boolean; lat?: number; lon?: number; label?: string }>;
@@ -50,6 +51,15 @@ export async function syncNativeWatchlist(
     riderMode,
     lang,
   });
+}
+
+export async function cancelNativeSos(): Promise<void> {
+  if (!isAndroidNative()) return;
+  try {
+    await nativePlugin.cancelSos();
+  } catch {
+    return;
+  }
 }
 
 export async function openNativeBatterySettings(): Promise<boolean> {

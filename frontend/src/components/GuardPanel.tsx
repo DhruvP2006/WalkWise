@@ -2,10 +2,12 @@ import { useEffect, useRef, useState } from 'react';
 import { BellRing, Bus, Camera, Eye, MapPinOff, Smartphone, Square, SunMedium, Video, Volume2 } from 'lucide-react';
 import { analyzeVisionFrame, type VisionAnalysisResponse } from '../api';
 import {
+  cancelNativeSos,
   isAndroidNative,
   openNativeBatterySettings,
   startNativeGuard,
   stopNativeGuard,
+  syncNativeWatchlist,
   triggerNativeAlert,
   type AlertLang,
 } from '../native/safetyBridge';
@@ -235,11 +237,17 @@ export function GuardPanel({
 
   useEffect(() => {
     localStorage.setItem('ww_rider', riderMode ? '1' : '0');
-  }, [riderMode]);
+    if (bgGuardRunning) {
+      void syncNativeWatchlist(crossings, hazards, nightMode, riderMode, alertLang);
+    }
+  }, [riderMode, bgGuardRunning, crossings, hazards, nightMode, alertLang]);
 
   useEffect(() => {
     localStorage.setItem('ww_lang', alertLang);
-  }, [alertLang]);
+    if (bgGuardRunning) {
+      void syncNativeWatchlist(crossings, hazards, nightMode, riderMode, alertLang);
+    }
+  }, [alertLang, bgGuardRunning, crossings, hazards, nightMode, riderMode]);
 
   useEffect(() => {
     if (fallCountdown === null || fallCountdown <= 0) return;
@@ -253,6 +261,8 @@ export function GuardPanel({
     }
   }, [liveCamOn, previewUrl, visionResult]);
 
+  const speakLocale = alertLang === 'hi' ? 'hi-IN' : alertLang === 'mr' ? 'mr-IN' : 'en-IN';
+
   const announceVisionAlert = (text: string) => {
     const now = Date.now();
     if (now - lastAlertTsRef.current < 4500) return;
@@ -261,6 +271,7 @@ export function GuardPanel({
     if ('speechSynthesis' in window) {
       window.speechSynthesis.cancel();
       const msg = new SpeechSynthesisUtterance(text);
+      msg.lang = speakLocale;
       msg.rate = 1.05;
       window.speechSynthesis.speak(msg);
     }
@@ -400,26 +411,34 @@ export function GuardPanel({
   };
 
   const fireHapticAndVoice = async () => {
-    const title =
-      result.tone === 'danger'
-        ? 'Crossing ahead — look up'
-        : result.tone === 'warn'
-          ? 'Low GPS accuracy'
-          : 'WalkWise guard active';
-    const body =
-      result.tone === 'danger'
-        ? 'Watch traffic before stepping off the curb.'
-        : result.tone === 'warn'
-          ? 'Stay alert near flyovers and high-rises.'
-          : 'Background crossing monitor ready.';
+    const copy = {
+      en: {
+        danger: ['Crossing ahead — look up', 'Watch traffic before stepping off the curb.'],
+        warn: ['Low GPS accuracy', 'Stay alert near flyovers and high-rises.'],
+        ok: ['WalkWise guard active', 'Background crossing monitor ready.'],
+      },
+      hi: {
+        danger: ['आगे क्रॉसिंग है — ऊपर देखें', 'सड़क पार करने से पहले दोनों तरफ ट्रैफिक जांचें।'],
+        warn: ['कम जीपीएस सटीकता', 'फ्लाईओवर और ऊँची इमारतों के पास सावधान रहें।'],
+        ok: ['वॉकवाइज़ गार्ड सक्रिय है', 'बैकग्राउंड क्रॉसिंग मॉनिटर तैयार है।'],
+      },
+      mr: {
+        danger: ['पुढे क्रॉसिंग आहे — वर पहा', 'रस्ता ओलांडण्यापूर्वी दोन्ही बाजूला वाहतूक तपासा.'],
+        warn: ['कमी जीपीएस अचूकता', 'फ्लायओव्हर आणि उंच इमारतींजवळ सावध रहा.'],
+        ok: ['वॉकवाईज गार्ड सुरू आहे', 'बॅकग्राउंड क्रॉसिंग मॉनिटर तयार आहे.'],
+      },
+    } as const;
+    const toneKey = result.tone === 'danger' ? 'danger' : result.tone === 'warn' ? 'warn' : 'ok';
+    const [title, body] = copy[alertLang][toneKey];
     const nativeFired = await triggerNativeAlert(title, body);
     let didVibrate = nativeFired;
     if (!nativeFired && 'vibrate' in navigator) {
       didVibrate = navigator.vibrate([80, 60, 80, 60, 160]);
     }
-    if (!nativeFired && 'speechSynthesis' in window) {
+    if ('speechSynthesis' in window) {
       window.speechSynthesis.cancel();
       const msg = new SpeechSynthesisUtterance(`${title}. ${body}`);
+      msg.lang = speakLocale;
       msg.rate = 1.05;
       window.speechSynthesis.speak(msg);
     }
@@ -483,7 +502,6 @@ export function GuardPanel({
         </dl>
       </section>
 
-      {/* Background Guard toggle (native Android ForegroundService) */}
       <div
         className="flex items-center justify-between rounded-xl px-3.5 py-3"
         style={{ background: 'var(--surface)', border: '1px solid var(--border-strong)' }}
@@ -512,7 +530,6 @@ export function GuardPanel({
         </button>
       </div>
 
-      {/* Primary actions */}
       <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
         <button
           type="button"
@@ -539,7 +556,6 @@ export function GuardPanel({
         </button>
       </div>
 
-      {/* Mode, Offline Voice Language & Fall/Crash SOS */}
       <div
         className="space-y-3 rounded-xl px-3.5 py-3"
         style={{ background: 'var(--surface)', border: '1px solid var(--border)' }}
@@ -635,7 +651,10 @@ export function GuardPanel({
               </a>
               <button
                 type="button"
-                onClick={() => setFallCountdown(null)}
+                onClick={() => {
+                  setFallCountdown(null);
+                  void cancelNativeSos();
+                }}
                 className="flex-1 rounded-lg border border-red-200 py-2 text-xs font-bold text-white"
               >
                 I&apos;m okay (Cancel)
@@ -651,7 +670,6 @@ export function GuardPanel({
         </p>
       )}
 
-      {/* Optional real phone pitch sensor toggle */}
       <div
         className="flex items-center justify-between rounded-xl px-3.5 py-3"
         style={{ background: 'var(--surface)', border: '1px solid var(--border)' }}
