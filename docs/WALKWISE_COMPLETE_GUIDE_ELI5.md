@@ -32,7 +32,7 @@ Imagine WalkWise is a **small, super-fast restaurant** with 4 parts:
    Chops huge OpenStreetMap city files into tiny pocket-sized **map packs** (`131–758 KB`) so your phone can route **even with zero internet**. When online, a **FastAPI** Python server helps with live place search, community hazard syncing, lighting stats, and dual-AI vision checks.
 2. **The Waiter & Menu (`frontend/src/`) — What You See on Screen:**  
    Built with **React + TypeScript + Tailwind CSS + Leaflet**. Shows the map, *Safest / Balanced / Fastest* route cards, sliders, Guard tab, Hazards tab, and Audit tab. Styled to look clean and minimal — easy for both young commuters and older parents.
-3. **The Bodyguard (`frontend/android/`) — Native Android App (`5.19 MB` APK):**  
+3. **The Bodyguard (`frontend/android/`) — Native Android App (`5.47 MB` APK):**  
    Wrapped with **Capacitor**, plus custom **Java** code that browsers aren't allowed to run:
    - **`WalkWiseSafetyService.java`**: Keeps watching GPS, steps, tilt/fall impacts, ambient light, and voice alerts **even when the app is closed or your screen is locked**.
    - **`WalkWiseTileService.java`**: Adds a **1-tap button** inside your Android pull-down shade so you can turn protection on without even opening the app.
@@ -249,7 +249,7 @@ Being honest about limits is a core WalkWise rule:
 
 - **Backend tests:** `.venv\Scripts\python.exe -m pytest backend\tests -v` → **6/6 passing** (`1.03s`)
 - **Frontend build:** `npm --prefix frontend run build` (`tsc -b && vite build`) → **0 errors** (`1.90s`)
-- **Android APK:** `frontend\android\app\build\outputs\apk\debug\app-debug.apk` → **`5.19 MB`** (`BUILD SUCCESSFUL in 11s`)
+- **Android APK:** `frontend\android\app\build\outputs\apk\debug\app-debug.apk` → **`5.47 MB`** (`BUILD SUCCESSFUL`)
 - **Independent Verifier Round 2:** **`VERDICT: CLEAN`** (`9/9 PASS`, zero CRITICAL/HIGH/MEDIUM issues)
 - **Pilot Cost:** **₹0 / user** offline · **< ₹15,000** for a 3-month single-ward sync VPS (BMC Ward H/West & Mumbai Traffic Police)
 - **Dev Ports (on this PC):** Frontend `http://localhost:5174/` (Wi-Fi `http://192.168.31.188:5174/`), Backend `http://127.0.0.1:8010/`
