@@ -358,7 +358,9 @@ export function GuardPanel({
         onBgGuardChange(started);
         setLastFeedback(
           started
-            ? `Native background guard armed (${crossings.length} crossings, ${hazards.length} hazards).`
+            ? crossings.length > 0
+              ? `Background guard armed (${crossings.length} crossings, ${hazards.length} hazards).`
+              : 'Ambient guard armed — watching nearby crossings & hazards (no route needed).'
             : 'Could not start background guard.',
         );
       } catch (err) {
@@ -463,9 +465,13 @@ export function GuardPanel({
         style={{ background: 'var(--surface)', border: '1px solid var(--border-strong)' }}
       >
         <div className="pr-3">
-          <p className="text-sm font-semibold">Background Guard</p>
+          <p className="text-sm font-semibold">
+            {crossings.length > 0 ? 'Background Guard' : 'Ambient Guard (No Route Needed)'}
+          </p>
           <p className="text-xs tabular-nums" style={{ color: 'var(--ink-muted)' }}>
-            Watches {crossings.length} crossings &amp; {hazards.length} hazards over Google Maps.
+            {crossings.length > 0
+              ? `Watches ${crossings.length} crossings & ${hazards.length} hazards over any app.`
+              : 'Runs over Google Maps, WhatsApp & lock screen using offline crossings & hazards.'}
           </p>
         </div>
         <button

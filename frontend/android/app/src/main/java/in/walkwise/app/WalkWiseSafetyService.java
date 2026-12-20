@@ -23,6 +23,9 @@ import android.os.Vibrator;
 import androidx.annotation.Nullable;
 import androidx.core.app.NotificationCompat;
 import androidx.core.content.ContextCompat;
+import java.io.ByteArrayOutputStream;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -72,6 +75,7 @@ public class WalkWiseSafetyService extends Service implements SensorEventListene
     private final List<WatchTarget> watchTargets = new ArrayList<>();
     private final Map<String, Long> lastAlertedAt = new HashMap<>();
     private boolean nightMode = false;
+    private boolean ambientMode = false;
 
     @Override
     public void onCreate() {
@@ -92,12 +96,24 @@ public class WalkWiseSafetyService extends Service implements SensorEventListene
                     intent.getStringExtra(EXTRA_CROSSINGS),
                     intent.getStringExtra(EXTRA_HAZARDS)
                 );
+                ambientMode = false;
             }
         }
 
+        // Route-free Ambient Guard: auto-load bundled offline corridor pack if no route targets supplied
+        if (watchTargets.isEmpty()) {
+            loadAmbientAsset();
+            ambientMode = true;
+        }
+
+        String notifTitle = ambientMode ? "WalkWise Ambient Guard active" : "WalkWise Guard active";
+        String notifText = ambientMode
+            ? "No route needed — watching " + watchTargets.size() + " crossings & hazards"
+            : "Monitoring " + watchTargets.size() + " crossing/hazard point(s)";
+
         Notification notification = new NotificationCompat.Builder(this, CHANNEL_BG)
-            .setContentTitle("WalkWise Guard active")
-            .setContentText("Monitoring " + watchTargets.size() + " crossing/hazard point(s)")
+            .setContentTitle(notifTitle)
+            .setContentText(notifText)
             .setSmallIcon(android.R.drawable.ic_menu_compass)
             .setOngoing(true)
             .setPriority(NotificationCompat.PRIORITY_LOW)
@@ -123,12 +139,38 @@ public class WalkWiseSafetyService extends Service implements SensorEventListene
         return START_STICKY;
     }
 
+    private void loadAmbientAsset() {
+        watchTargets.clear();
+        try (InputStream is = getAssets().open("ambient_watch.json");
+             ByteArrayOutputStream bos = new ByteArrayOutputStream()) {
+            byte[] buf = new byte[4096];
+            int n;
+            while ((n = is.read(buf)) != -1) {
+                bos.write(buf, 0, n);
+            }
+            JSONObject root = new JSONObject(bos.toString(StandardCharsets.UTF_8.name()));
+            JSONArray cr = root.optJSONArray("crossings");
+            JSONArray hz = root.optJSONArray("hazards");
+            parseWatchTargets(
+                cr != null ? cr.toString() : null,
+                hz != null ? hz.toString() : null,
+                2000
+            );
+        } catch (Exception ignored) {
+            // Keep service alive even if asset is unavailable
+        }
+    }
+
     private void parseWatchTargets(@Nullable String crossingsJson, @Nullable String hazardsJson) {
+        parseWatchTargets(crossingsJson, hazardsJson, 80);
+    }
+
+    private void parseWatchTargets(@Nullable String crossingsJson, @Nullable String hazardsJson, int maxItems) {
         watchTargets.clear();
         try {
             if (crossingsJson != null && !crossingsJson.isEmpty()) {
                 JSONArray arr = new JSONArray(crossingsJson);
-                for (int i = 0; i < Math.min(arr.length(), 80); i++) {
+                for (int i = 0; i < Math.min(arr.length(), maxItems); i++) {
                     JSONObject o = arr.getJSONObject(i);
                     double lat = o.getDouble("lat");
                     double lon = o.getDouble("lon");
@@ -149,7 +191,7 @@ public class WalkWiseSafetyService extends Service implements SensorEventListene
         try {
             if (hazardsJson != null && !hazardsJson.isEmpty()) {
                 JSONArray arr = new JSONArray(hazardsJson);
-                for (int i = 0; i < Math.min(arr.length(), 80); i++) {
+                for (int i = 0; i < Math.min(arr.length(), maxItems); i++) {
                     JSONObject o = arr.getJSONObject(i);
                     double lat = o.getDouble("lat");
                     double lon = o.getDouble("lon");
@@ -259,10 +301,17 @@ public class WalkWiseSafetyService extends Service implements SensorEventListene
         }
 
         double triggerRadiusM = Math.min(45.0, 25.0 + 1.5 * accuracyM);
+        double curLat = location.getLatitude();
+        double curLon = location.getLongitude();
+        // Fast ~66m bounding-box pre-filter before calling distanceBetween across 1,200+ ambient points
+        double degPad = 0.0006;
         float[] distOut = new float[1];
         for (WatchTarget t : watchTargets) {
+            if (Math.abs(t.lat - curLat) > degPad || Math.abs(t.lon - curLon) > degPad) {
+                continue;
+            }
             double rad = t.isHazard ? Math.min(triggerRadiusM, 25.0) : triggerRadiusM;
-            Location.distanceBetween(location.getLatitude(), location.getLongitude(), t.lat, t.lon, distOut);
+            Location.distanceBetween(curLat, curLon, t.lat, t.lon, distOut);
             if (distOut[0] <= rad) {
                 Long last = lastAlertedAt.get(t.id);
                 if (last == null || now - last > ALERT_COOLDOWN_MS) {
