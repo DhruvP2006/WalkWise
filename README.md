@@ -10,7 +10,7 @@
 
 <p align="center">
   <img alt="Platform" src="https://img.shields.io/badge/Android_APK-5.19_MB-146c43?style=flat-square" />
-  <img alt="Tests" src="https://img.shields.io/badge/pytest-5%2F5_passing-146c43?style=flat-square" />
+  <img alt="Tests" src="https://img.shields.io/badge/pytest-6%2F6_passing-146c43?style=flat-square" />
   <img alt="Quality Gate" src="https://img.shields.io/badge/Vision_Quality_Gate-5%2F5_(100%25)-1d4ed8?style=flat-square" />
   <img alt="License" src="https://img.shields.io/badge/License-MIT-141517?style=flat-square" />
 </p>
@@ -21,12 +21,12 @@
 
 <p align="center">
   <a href="docs/demo/walkwise-demo.mp4">
-    <img src="docs/demo/walkwise-demo.gif" alt="WalkWise product demo — offline-first safer walking companion" width="100%" />
+    <img src="docs/demo/walkwise-demo-poster.png" alt="WalkWise product demo — click to watch full 1080p video" width="100%" />
   </a>
 </p>
 
 <p align="center">
-  <sub>76s walkthrough exported with <a href="https://getopenscreen.com/">OpenScreen</a> · <a href="docs/demo/walkwise-demo.mp4">Watch / download full 1080p MP4 (18.4 MB)</a></sub>
+  <sub>76s walkthrough exported with <a href="https://getopenscreen.com/">OpenScreen</a> · <a href="docs/demo/walkwise-demo.mp4">Watch full 1080p HD MP4 (20.4 MB)</a> · <a href="docs/WALKWISE_COMPLETE_GUIDE_ELI5.md">Read the Complete ELI5 Guide</a></sub>
 </p>
 
 ---
@@ -47,26 +47,33 @@
 
 **Theme:** Protecting Two-Wheeler Riders and Pedestrians
 
-In India, **two-wheeler occupants (46.2%) and pedestrians (20.6%)** together account for **66.8% of all road deaths** (MoRTH *Road Accidents in India* 2024), with pedestrians alone losing **~36,500+ lives/year** (up from 35,221 in 2023 and 32,825 in 2022). People aged **18–45** represent **66.1%** of road deaths. In **Mumbai**, pedestrians make up **40%** of all road fatalities and **54%** of fatal hit-and-runs (Mumbai Traffic Police & BIGRS 2023). Missing or encroached footpaths, uncontrolled arterial crossings, open drains, and poor night lighting turn everyday walks fatal—compounded when navigation apps pull a pedestrian's eyes to the screen right before stepping off the curb (~80% of Indian drivers flag phone-using pedestrians at crossings as high risk; SaveLIFE Foundation).
+<p align="justify">
+In India, <strong>two-wheeler occupants (46.2%) and pedestrians (20.6%)</strong> together account for <strong>66.8% of all road deaths</strong> (MoRTH <em>Road Accidents in India</em> 2024), with pedestrians alone losing <strong>~36,500+ lives/year</strong> (up from 35,221 in 2023 and 32,825 in 2022). People aged <strong>18–45</strong> represent <strong>66.1%</strong> of road deaths. In <strong>Mumbai</strong>, pedestrians make up <strong>40%</strong> of all road fatalities and <strong>54%</strong> of fatal hit-and-runs (Mumbai Traffic Police &amp; BIGRS 2023). Missing or encroached footpaths, uncontrolled arterial crossings, open drains, and poor night lighting turn everyday walks fatal—compounded when navigation apps pull a pedestrian's eyes to the screen right before stepping off the curb (~80% of Indian drivers flag phone-using pedestrians at crossings as high risk; SaveLIFE Foundation).
+</p>
 
 ---
 
 ## 2. Solution Overview
 
-**WalkWise** is an offline-first, attention-aware pedestrian safety copilot piloted on **Mumbai** corridors:
+<p align="justify">
+<strong>WalkWise</strong> is an offline-first, attention-aware pedestrian &amp; rider safety copilot piloted on <strong>Mumbai</strong> corridors. It combines risk-transparent routing, cross-app background alerting (even without picking a route), offline vernacular voice cues, passive fall/crash SOS, dual-model forward hazard vision, and zero-PII civic audit exports.
+</p>
 
 1. **Risk-Transparent Offline Routing + Custom Sliders:** Compares *Safest*, *Balanced*, and *Fastest* routes with ETA, Risk `/100`, explicit **Data Confidence**, tradeoffs, and 4 live priority sliders (*arterials, crossings, lighting, hazards*)—plus **1-tap `Navigate in Google Maps`** carrying safer waypoints. WalkWise never promises a route is completely safe.
-2. **Route-Free Ambient Guard & Quick Settings Tile:** Runs inside Android's native `ForegroundService` (`WalkWiseSafetyService.java`) over Google Maps, WhatsApp, or a locked screen—even **without picking an A→B route**. Loads `ambient_watch.json` (**1,205 high-conflict crossings + 6 seeded hazards**, `119 KB`), toggles in 1 tap from the Android shade (`WalkWiseTileService.java`), stays silent inside BEST buses/autos via GPS + step cadence, scales geofences dynamically under flyovers (`min(45m, 25m + 1.5 * acc)`), fires **SOS vibration + high-priority heads-up alerts**, and drives the **Crosswalk Visibility Beacon** (screen strobe + hardware rear torch via `CameraManager.setTorchMode`).
-3. **Dual-Model Forward Vision + Live Camera Watch:** Runs **`yolox_nano.onnx`** (`3.49 MB`, vehicles/pedestrians/dogs/cows) + **`municipal_hazards.onnx`** (`10.13 MB`, `pothole`, `open_manhole`, `waste_pile`) behind a **Frame Quality Gate** (luminance, glare, rain/motion blur, pocket check).
-4. **1-Tap Dynamic Hazard Loop & Municipal Audit Export (`BMC / IRC:103`):** Proximity-validated (`<=100 m`) hazard reporting with `"Still there"` / `"Cleared"` voting, exponential TTL decay, and offline-capable **CSV / GeoJSON `IRC:103` Blackspot Exports** separating **`MISSING_FOOTPATH`** (Engineering) from **`OBSTRUCTED_FOOTPATH`** (Enforcement/Maintenance).
+2. **Route-Free Ambient Guard, Rider Mode & Quick Settings Tile:** Runs inside Android's native `ForegroundService` (`WalkWiseSafetyService.java`) over Google Maps, WhatsApp, or a locked screen—even **without picking an A→B route**. Loads `ambient_watch.json` (**1,205 high-conflict crossings + 6 seeded hazards**, `119 KB`), toggles in 1 tap from the Android shade (`WalkWiseTileService.java`), supports **Two-Wheeler Rider Mode** (`10–80 km/h`, `60 m` audio-only alerts), stays silent inside BEST buses/autos via GPS + step cadence, scales geofences dynamically under flyovers (`min(45m, 25m + 1.5 * acc)`), includes a **Prevent Battery Kill** helper, and drives the **Crosswalk Visibility Beacon** (screen strobe + hardware rear torch).
+3. **Offline Vernacular Voice (`EN / हिन्दी / मराठी`), Fall SOS & High-Contrast Mode:** Built-in offline Android `TextToSpeech` + Web Speech cues in English, Hindi, and Marathi; **passive accelerometer fall/crash detection** (`≥ 2.8g`) with a **real 15-second cancel countdown** and `112` dialer handoff; and a **High-Contrast / Low-Vision Mode** (`[data-high-contrast="true"]`) for clear readability.
+4. **Ambient Light Sensor → Router Overrides:** Reads `Sensor.TYPE_LIGHT` locally to flag dark stretches (`< 5 lux`) without opening the camera. Anonymous rounded `~55 m` lighting cells (`POST /api/lighting/report`, `GET /api/lighting/summary`) automatically adjust night-time routing weights when `sample_count ≥ 2`.
+5. **Dual-Model Forward Vision + Live Camera Watch:** Runs **`yolox_nano.onnx`** (`3.49 MB`, vehicles/pedestrians/dogs/cows) + **`municipal_hazards.onnx`** (`10.13 MB`, `pothole`, `open_manhole`, `waste_pile`) behind a **Frame Quality Gate** (luminance, glare, rain/motion blur, pocket check).
+6. **1-Tap Dynamic Hazard Loop & Municipal Audit Export (`BMC / IRC:103`):** Proximity-validated (`<=100 m`) hazard reporting with `"Still there"` / `"Cleared"` voting, exponential TTL decay, and offline-capable **CSV / GeoJSON `IRC:103` Blackspot Exports** separating **`MISSING_FOOTPATH`** (Engineering) from **`OBSTRUCTED_FOOTPATH`** (Enforcement/Maintenance).
 
-**Novelty:** Route choice, attention-aware background guarding (with or without a route), forward open-drain/pothole vision, and civic `IRC:103` feedback adapt together—while communicating explicit uncertainty instead of claiming any route is safe.
+<p align="justify">
+<strong>Novelty:</strong> Route choice, attention-aware background guarding (with or without a route), rider audio alerts, forward open-drain/pothole vision, anonymous lighting updates, and civic <code>IRC:103</code> feedback adapt together—while communicating explicit uncertainty instead of claiming any route is safe.
+</p>
 
 ### Privacy by Design (DPDP Act 2023 Aligned)
-- **On-device sensors:** Step cadence, phone tilt, and crossing geofence checks run locally inside Android—no continuous GPS trails or background telemetry uploaded.
-- **Zero video or face storage:** Live Camera frames are analyzed transiently for hazards only; images are never saved to disk, logged, or used for facial recognition.
-- **Anonymous hazard voting:** Proximity verification (`<= 100 m`) uses an ephemeral, rotating `reporter_token`—no accounts, names, phone numbers, or persistent device IDs.
-- **Zero-PII civic exports:** Generated `IRC:103` CSV & GeoJSON audit reports contain only street-segment coordinates, timestamps, and footpath defect categories.
+<p align="justify">
+WalkWise is engineered for <strong>safety without surveillance</strong>: all step cadence, phone tilt, accelerometer impact, ambient light, and crossing geofence checks run locally inside Android with no continuous GPS trails uploaded. Live Camera frames are analyzed transiently in memory (capped at <code>10 MB + 1</code> byte on <code>/api/vision/analyze</code>) and never saved to disk or used for facial recognition. Community hazard voting requires no accounts, names, phone numbers, or persistent device IDs; lighting contributions snap to anonymous <code>~55 m</code> rounded grid cells; and <code>IRC:103</code> CSV/GeoJSON civic exports contain zero PII.
+</p>
 
 ---
 
@@ -206,7 +213,6 @@ Push-Location frontend; npx cap sync android; cd android; .\gradlew.bat assemble
 **Quality Gate Accuracy:** `5/5 (100%)` — skips both ONNX models on unusable frames.
 
 ### C. Known Limitations & Deployment Plan
-- **OSM Tag Sparsity:** Even in Mumbai, `lit=*` drops from `27.5%` (Bandra) to `0.4%` (Andheri) and `0.0%` (Rural Panvel NH-48). WalkWise never labels sparse lanes "Safe"; it triggers *"Insufficient Night Data — Prefer Main Arterials."*
-- **Vision Benchmark Scope:** Current metrics verify the deterministic Frame Quality Gate (`5/5`) and dual-ONNX latency; real Mumbai monsoon-street mAP/F1 field validation is next on the 90-day roadmap.
-- **Urban Building Search:** OSM Nominatim does not index most private Indian apartment societies; solved via **Share-from-Google-Maps** (`geo:` / `maps.app.goo.gl`) into WalkWise.
-- **Deployment Owner & Pilot Cost:** **BMC (Ward H/West)** & **Mumbai Traffic Police** via `IRC:103` exports. Offline routing/guard: **₹0/user**; 3-month single-ward sync VPS: **< ₹15,000**.
+<p align="justify">
+<strong>OSM Tag Sparsity:</strong> Even in Mumbai, <code>lit=*</code> drops from 27.5% (Bandra) to 0.4% (Andheri) and 0.0% (Rural Panvel NH-48). WalkWise never labels sparse lanes "Safe"; it triggers <em>"Insufficient Night Data — Prefer Main Arterials."</em> <strong>Vision &amp; Field Validation:</strong> Current metrics verify the deterministic Frame Quality Gate (5/5) and dual-ONNX inference latency; real Mumbai monsoon-street mAP/F1 validation and physical multi-OEM Android walk tests are next on the roadmap. <strong>Urban Building Search:</strong> OSM Nominatim does not index most private Indian apartment societies; solved via <strong>Share-from-Google-Maps</strong> (<code>geo:</code> / HTTPS-allowlisted <code>maps.app.goo.gl</code>) into WalkWise. <strong>Deployment Owner &amp; Pilot Cost:</strong> <strong>BMC (Ward H/West)</strong> &amp; <strong>Mumbai Traffic Police</strong> via <code>IRC:103</code> exports. Offline routing/guard: <strong>₹0/user</strong>; 3-month single-ward sync VPS: <strong>&lt; ₹15,000</strong>.
+</p>
