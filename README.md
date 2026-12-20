@@ -232,5 +232,4 @@ Push-Location frontend; npx cap sync android; cd android; .\gradlew.bat assemble
 
 | Member | Role & Contributions |
 | :--- | :--- |
-| **Dhruv** (`@DhruvP2006`) | System architecture, offline A* routing engine, FastAPI + SQLite backend, React/Capacitor mobile UI, native Android ForegroundService & Quick Settings Tile, dual-ONNX vision pipeline, benchmarks & demo |
-| *[Add teammate name, if any]* | *[Role & responsibilities]* |
+| **Dhruv** (`@DhruvP2006`) | Solo developer — architecture, offline A* routing engine, FastAPI + SQLite backend, React/Capacitor mobile UI, native Android ForegroundService & Quick Settings Tile, dual-ONNX vision pipeline, benchmarks & demo |
