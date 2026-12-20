@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <img alt="Platform" src="https://img.shields.io/badge/Android_APK-5.47_MB-146c43?style=flat-square" />
+  <img alt="Platform" src="https://img.shields.io/badge/Android_APK-89.2_MB_(offline_ONNX)-146c43?style=flat-square" />
   <img alt="Tests" src="https://img.shields.io/badge/pytest-6%2F6_passing-146c43?style=flat-square" />
   <img alt="Quality Gate" src="https://img.shields.io/badge/Vision_Quality_Gate-5%2F5_(100%25)-1d4ed8?style=flat-square" />
   <img alt="License" src="https://img.shields.io/badge/License-MIT-141517?style=flat-square" />

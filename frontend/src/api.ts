@@ -16,34 +16,10 @@ import {
   voteOfflineHazard,
 } from './offlineRouter';
 
-const API_BASE_KEY = 'ww_api_base';
-
-export function getApiBase(): string {
-  try {
-    const saved = localStorage.getItem(API_BASE_KEY);
-    if (saved) return saved.trim().replace(/\/+$/, '');
-  } catch {
-    return '';
-  }
-  return '';
-}
-
-export function setApiBase(url: string): void {
-  const cleaned = url.trim().replace(/\/+$/, '');
-  if (!cleaned) {
-    localStorage.removeItem(API_BASE_KEY);
-  } else {
-    localStorage.setItem(API_BASE_KEY, cleaned);
-  }
-}
-
-function apiUrl(path: string): string {
-  const base = getApiBase();
-  return base ? `${base}${path}` : path;
-}
+import { analyzeNativeVision, isAndroidNative } from './native/safetyBridge';
 
 async function requestJson<T>(url: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(apiUrl(url), {
+  const res = await fetch(url, {
     headers: { 'Content-Type': 'application/json', ...(init?.headers ?? {}) },
     ...init,
   });
@@ -188,9 +164,12 @@ export interface VisionAnalysisResponse {
 }
 
 export async function analyzeVisionFrame(file: File): Promise<VisionAnalysisResponse> {
+  if (isAndroidNative()) {
+    return analyzeNativeVision<VisionAnalysisResponse>(file, 0.3);
+  }
   const form = new FormData();
   form.append('file', file);
-  const res = await fetch(apiUrl('/api/vision/analyze'), { method: 'POST', body: form });
+  const res = await fetch('/api/vision/analyze', { method: 'POST', body: form });
   if (!res.ok) {
     let detail = `Vision analysis failed (${res.status})`;
     try {
@@ -202,15 +181,13 @@ export async function analyzeVisionFrame(file: File): Promise<VisionAnalysisResp
   }
   const ct = res.headers.get('content-type') ?? '';
   if (!ct.includes('application/json')) {
-    throw new Error(
-      'Vision server not connected. Enter your backend URL below (e.g. http://192.168.1.20:8010) on the same Wi-Fi.',
-    );
+    throw new Error('Vision backend unreachable. Make sure the server is running.');
   }
   return (await res.json()) as VisionAnalysisResponse;
 }
 
 export function getAuditCsvUrl(corridor: string): string {
-  return apiUrl(`/api/audit/export?corridor=${encodeURIComponent(corridor)}&format=csv`);
+  return `/api/audit/export?corridor=${encodeURIComponent(corridor)}&format=csv`;
 }
 
 export const HAZARD_LABELS: Record<HazardType, string> = {

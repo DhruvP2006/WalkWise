@@ -11,6 +11,7 @@ interface WalkWiseSafetyNative {
   cancelSos(): Promise<void>;
   setTorchBeacon(opts: { enabled: boolean }): Promise<{ enabled: boolean }>;
   openBatterySettings(): Promise<void>;
+  analyzeVisionFrame(opts: { imageBase64: string; conf?: number }): Promise<Record<string, unknown>>;
   consumePendingSharedPin(): Promise<{ hasPin: boolean; lat?: number; lon?: number; label?: string }>;
 }
 
@@ -60,6 +61,16 @@ export async function cancelNativeSos(): Promise<void> {
   } catch {
     return;
   }
+}
+
+export async function analyzeNativeVision<T>(file: File, conf = 0.3): Promise<T> {
+  const base64 = await new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result ?? ''));
+    reader.onerror = () => reject(new Error('Could not read camera frame.'));
+    reader.readAsDataURL(file);
+  });
+  return (await nativePlugin.analyzeVisionFrame({ imageBase64: base64, conf })) as T;
 }
 
 export async function openNativeBatterySettings(): Promise<boolean> {

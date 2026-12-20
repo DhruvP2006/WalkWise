@@ -8,6 +8,8 @@ import android.hardware.camera2.CameraCharacteristics;
 import android.hardware.camera2.CameraManager;
 import android.os.Build;
 import android.provider.Settings;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import androidx.core.content.ContextCompat;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.PermissionState;
@@ -29,6 +31,30 @@ import com.getcapacitor.annotation.PermissionCallback;
 )
 public class WalkWiseSafetyPlugin extends Plugin {
     private static volatile JSObject pendingSharedPin = null;
+    private static final ExecutorService VISION_EXECUTOR = Executors.newSingleThreadExecutor();
+    private OnDeviceVisionAnalyzer visionAnalyzer = null;
+
+    @PluginMethod
+    public void analyzeVisionFrame(PluginCall call) {
+        String imageBase64 = call.getString("imageBase64", "");
+        float conf = call.getFloat("conf", 0.30f);
+        if (imageBase64 == null || imageBase64.isEmpty()) {
+            call.reject("Missing image data.");
+            return;
+        }
+        if (visionAnalyzer == null) {
+            visionAnalyzer = new OnDeviceVisionAnalyzer(getContext());
+        }
+        final OnDeviceVisionAnalyzer analyzer = visionAnalyzer;
+        VISION_EXECUTOR.execute(() -> {
+            try {
+                JSObject result = analyzer.analyzeBase64(imageBase64, conf);
+                call.resolve(result);
+            } catch (Exception ex) {
+                call.reject("On-device vision failed: " + ex.getMessage());
+            }
+        });
+    }
 
     public static void setPendingSharedPin(JSObject pin) {
         pendingSharedPin = pin;
