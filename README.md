@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <img alt="Platform" src="https://img.shields.io/badge/Android_APK-89.2_MB_(offline_ONNX)-146c43?style=flat-square" />
+  <img alt="Platform" src="https://img.shields.io/badge/Android_APK-89.4_MB_(offline_ONNX)-146c43?style=flat-square" />
   <img alt="Tests" src="https://img.shields.io/badge/pytest-6%2F6_passing-146c43?style=flat-square" />
   <img alt="Quality Gate" src="https://img.shields.io/badge/Vision_Quality_Gate-5%2F5_(100%25)-1d4ed8?style=flat-square" />
   <img alt="License" src="https://img.shields.io/badge/License-MIT-141517?style=flat-square" />
@@ -223,7 +223,8 @@ Push-Location frontend; npx cap sync android; cd android; .\gradlew.bat assemble
 ## 7. Demo and Pitch Links
 
 - **Demo Video (`76s`, `1920×1080`, 30fps):** [docs/demo/walkwise-demo.mp4](docs/demo/walkwise-demo.mp4) *(upload to Google Drive with view access before final submission)*
-- **Pitch Deck (`≤ 10 slides`, PDF/PPT, `≤ 50 MB`):** *[Add your Google Drive pitch deck link here before submitting]*
+- **Idea Submission (Card 01, 2-page PDF):** [docs/submission/WalkWise_Card01_Idea_Submission.pdf](docs/submission/WalkWise_Card01_Idea_Submission.pdf)
+- **Pitch Deck (Card 04, 10-slide PDF, `3.8 MB`):** [docs/submission/WalkWise_Card04_Pitch_Deck.pdf](docs/submission/WalkWise_Card04_Pitch_Deck.pdf)
 - **Detailed Plain-English Guide:** [docs/WALKWISE_COMPLETE_GUIDE_ELI5.md](docs/WALKWISE_COMPLETE_GUIDE_ELI5.md)
 
 ---
