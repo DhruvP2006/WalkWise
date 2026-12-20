@@ -1,3 +1,7 @@
+
+
+
+
 <p align="center">
   <img src="frontend/public/logo.svg" alt="WalkWise logo" width="84" height="84" />
 </p>
@@ -19,11 +23,7 @@
 
 ## Product Demo
 
-<p align="center">
-  <a href="docs/demo/walkwise-demo.mp4">
-    <img src="docs/demo/walkwise-demo-poster.png" alt="WalkWise product demo — click to watch full 1080p video" width="100%" />
-  </a>
-</p>
+https://github.com/user-attachments/assets/12fdb1b6-c096-4d57-a1dd-ac24c029e7f6
 
 <p align="center">
   <sub>1m 56s narrated walkthrough exported with <a href="https://getopenscreen.com/">OpenScreen</a> · <a href="docs/demo/walkwise-demo.mp4">Watch full 1080p HD MP4 (22.6 MB)</a> · <a href="docs/WALKWISE_COMPLETE_GUIDE_ELI5.md">Read the Complete ELI5 Guide</a></sub>
