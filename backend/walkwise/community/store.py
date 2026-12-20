@@ -123,6 +123,19 @@ class HazardAuditStore:
                 )
                 """
             )
+            conn.execute(
+                """
+                CREATE TABLE IF NOT EXISTS lighting_cells (
+                    grid_lat REAL NOT NULL,
+                    grid_lon REAL NOT NULL,
+                    lux_sum REAL NOT NULL DEFAULT 0.0,
+                    sample_count INTEGER NOT NULL DEFAULT 0,
+                    unlit_count INTEGER NOT NULL DEFAULT 0,
+                    last_ts REAL NOT NULL,
+                    PRIMARY KEY(grid_lat, grid_lon)
+                )
+                """
+            )
 
     def _seed_if_empty(self, seed_path: Path) -> None:
         with self._connect() as conn:
@@ -438,3 +451,58 @@ class HazardAuditStore:
                 for rec in records
             ],
         }
+
+    def record_lighting_sample(self, lat: float, lon: float, lux: float) -> dict[str, Any]:
+        """Store anonymous rounded (~55m cell) ambient light reading to fill OSM lit=* gaps."""
+        grid_lat = round(round(lat / 0.0005) * 0.0005, 4)
+        grid_lon = round(round(lon / 0.0005) * 0.0005, 4)
+        lux_clamped = max(0.0, min(100000.0, float(lux)))
+        is_unlit = 1 if lux_clamped < 5.0 else 0
+        now = _now_ts()
+        with self._connect() as conn:
+            conn.execute(
+                """
+                INSERT INTO lighting_cells (grid_lat, grid_lon, lux_sum, sample_count, unlit_count, last_ts)
+                VALUES (?, ?, ?, 1, ?, ?)
+                ON CONFLICT(grid_lat, grid_lon) DO UPDATE SET
+                    lux_sum = lux_sum + excluded.lux_sum,
+                    sample_count = sample_count + 1,
+                    unlit_count = unlit_count + excluded.unlit_count,
+                    last_ts = excluded.last_ts
+                """,
+                (grid_lat, grid_lon, lux_clamped, is_unlit, now),
+            )
+            row = conn.execute(
+                "SELECT grid_lat, grid_lon, lux_sum, sample_count, unlit_count FROM lighting_cells WHERE grid_lat=? AND grid_lon=?",
+                (grid_lat, grid_lon),
+            ).fetchone()
+        avg_lux = round(row["lux_sum"] / max(1, row["sample_count"]), 1)
+        bucket = "unlit" if avg_lux < 5.0 else ("dim" if avg_lux < 20.0 else "lit")
+        return {
+            "grid_lat": row["grid_lat"],
+            "grid_lon": row["grid_lon"],
+            "avg_lux": avg_lux,
+            "sample_count": row["sample_count"],
+            "unlit_ratio": round(row["unlit_count"] / max(1, row["sample_count"]), 2),
+            "bucket": bucket,
+        }
+
+    def get_lighting_summary(self) -> list[dict[str, Any]]:
+        """Return all anonymous aggregated street-lighting grid cells."""
+        with self._connect() as conn:
+            rows = conn.execute(
+                "SELECT grid_lat, grid_lon, lux_sum, sample_count, unlit_count FROM lighting_cells ORDER BY sample_count DESC LIMIT 500"
+            ).fetchall()
+        out = []
+        for r in rows:
+            avg_lux = round(r["lux_sum"] / max(1, r["sample_count"]), 1)
+            bucket = "unlit" if avg_lux < 5.0 else ("dim" if avg_lux < 20.0 else "lit")
+            out.append({
+                "grid_lat": r["grid_lat"],
+                "grid_lon": r["grid_lon"],
+                "avg_lux": avg_lux,
+                "sample_count": r["sample_count"],
+                "unlit_ratio": round(r["unlit_count"] / max(1, r["sample_count"]), 2),
+                "bucket": bucket,
+            })
+        return out

@@ -496,6 +496,25 @@ async def analyze_vision_frame(
         raise HTTPException(status_code=422, detail=f"Could not analyze image: {ex}") from ex
 
 
+class LightingSampleRequest(BaseModel):
+    lat: float = Field(..., ge=-90, le=90)
+    lon: float = Field(..., ge=-180, le=180)
+    lux: float = Field(..., ge=0, le=100000)
+
+
+@app.post("/api/lighting/report", status_code=201)
+def report_lighting_sample(req: LightingSampleRequest) -> dict[str, object]:
+    """Record an anonymous rounded (~55m cell) ambient light sample — zero PII."""
+    return STORE.record_lighting_sample(req.lat, req.lon, req.lux)
+
+
+@app.get("/api/lighting/summary")
+def lighting_summary() -> dict[str, object]:
+    """Return aggregated anonymous street-lighting cells filling OSM lit=* gaps."""
+    cells = STORE.get_lighting_summary()
+    return {"privacy": "Anonymous ~55m rounded cells only — zero PII", "cells": cells}
+
+
 @app.get("/api/audit/export")
 def export_audit(
     corridor: str,

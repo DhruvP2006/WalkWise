@@ -130,3 +130,24 @@ def test_irc103_audit_export_geojson_and_csv(client: TestClient) -> None:
     c_res = client.get("/api/audit/export?corridor=dadar_parel&format=csv")
     assert c_res.status_code == 200
     assert "recommended_irc103_action" in c_res.text
+
+
+def test_anonymous_lighting_samples_and_validation(client: TestClient) -> None:
+    # Reject invalid negative lux
+    bad = client.post("/api/lighting/report", json={"lat": 19.059, "lon": 72.835, "lux": -5})
+    assert bad.status_code == 422
+
+    # Two samples inside same ~55m rounded cell aggregate cleanly
+    r1 = client.post("/api/lighting/report", json={"lat": 19.05911, "lon": 72.83512, "lux": 2.0})
+    r2 = client.post("/api/lighting/report", json={"lat": 19.05914, "lon": 72.83518, "lux": 4.0})
+    assert r1.status_code == 201 and r2.status_code == 201
+    cell = r2.json()
+    assert cell["sample_count"] == 2
+    assert cell["avg_lux"] == 3.0
+    assert cell["bucket"] == "unlit"
+    assert cell["unlit_ratio"] == 1.0
+
+    summary = client.get("/api/lighting/summary")
+    assert summary.status_code == 200
+    assert len(summary.json()["cells"]) == 1
+    assert "zero PII" in summary.json()["privacy"]
