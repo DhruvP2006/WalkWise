@@ -7,6 +7,7 @@ import android.content.pm.PackageManager;
 import android.hardware.camera2.CameraCharacteristics;
 import android.hardware.camera2.CameraManager;
 import android.os.Build;
+import android.provider.Settings;
 import androidx.core.content.ContextCompat;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.PermissionState;
@@ -63,6 +64,8 @@ public class WalkWiseSafetyPlugin extends Plugin {
         svc.putExtra(WalkWiseSafetyService.EXTRA_CROSSINGS, call.getString("crossingsJson", "[]"));
         svc.putExtra(WalkWiseSafetyService.EXTRA_HAZARDS, call.getString("hazardsJson", "[]"));
         svc.putExtra(WalkWiseSafetyService.EXTRA_NIGHT_MODE, Boolean.TRUE.equals(call.getBoolean("nightMode", false)));
+        svc.putExtra(WalkWiseSafetyService.EXTRA_RIDER_MODE, Boolean.TRUE.equals(call.getBoolean("riderMode", false)));
+        svc.putExtra(WalkWiseSafetyService.EXTRA_LANG, call.getString("lang", "en"));
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             ctx.startForegroundService(svc);
         } else {
@@ -85,6 +88,8 @@ public class WalkWiseSafetyPlugin extends Plugin {
         svc.putExtra(WalkWiseSafetyService.EXTRA_CROSSINGS, call.getString("crossingsJson", "[]"));
         svc.putExtra(WalkWiseSafetyService.EXTRA_HAZARDS, call.getString("hazardsJson", "[]"));
         svc.putExtra(WalkWiseSafetyService.EXTRA_NIGHT_MODE, Boolean.TRUE.equals(call.getBoolean("nightMode", false)));
+        svc.putExtra(WalkWiseSafetyService.EXTRA_RIDER_MODE, Boolean.TRUE.equals(call.getBoolean("riderMode", false)));
+        svc.putExtra(WalkWiseSafetyService.EXTRA_LANG, call.getString("lang", "en"));
         ctx.startService(svc);
         call.resolve();
     }
@@ -128,6 +133,18 @@ public class WalkWiseSafetyPlugin extends Plugin {
             call.reject("No rear flash torch available on this device.");
         } catch (Exception ex) {
             call.reject("Torch unavailable: " + ex.getMessage());
+        }
+    }
+
+    @PluginMethod
+    public void openBatterySettings(PluginCall call) {
+        try {
+            Intent intent = new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS);
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            getContext().startActivity(intent);
+            call.resolve();
+        } catch (Exception ex) {
+            call.reject("Could not open battery settings: " + ex.getMessage());
         }
     }
 

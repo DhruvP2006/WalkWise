@@ -4,6 +4,7 @@ import android.Manifest;
 import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
+import android.app.PendingIntent;
 import android.app.Service;
 import android.content.Context;
 import android.content.Intent;
@@ -16,10 +17,12 @@ import android.hardware.SensorManager;
 import android.location.Location;
 import android.location.LocationListener;
 import android.location.LocationManager;
+import android.net.Uri;
 import android.os.Build;
 import android.os.IBinder;
 import android.os.VibrationEffect;
 import android.os.Vibrator;
+import android.speech.tts.TextToSpeech;
 import androidx.annotation.Nullable;
 import androidx.core.app.NotificationCompat;
 import androidx.core.content.ContextCompat;
@@ -30,6 +33,7 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -44,11 +48,18 @@ public class WalkWiseSafetyService extends Service implements SensorEventListene
     public static final String EXTRA_CROSSINGS = "crossings_json";
     public static final String EXTRA_HAZARDS = "hazards_json";
     public static final String EXTRA_NIGHT_MODE = "night_mode";
+    public static final String EXTRA_RIDER_MODE = "rider_mode";
+    public static final String EXTRA_LANG = "lang";
+    public static final String ACTION_CANCEL_SOS = "in.walkwise.app.ACTION_CANCEL_SOS";
     public static volatile boolean isRunning = false;
+    public static volatile float lastLux = -1f;
 
     private static final int BG_NOTIF_ID = 101;
     private static final int ALERT_NOTIF_ID = 102;
+    private static final int SOS_NOTIF_ID = 103;
     private static final long ALERT_COOLDOWN_MS = 45_000L;
+    private static final long FALL_COOLDOWN_MS = 60_000L;
+    private static final float IMPACT_THRESHOLD_MS2 = 27.5f; // ~2.8g
     private static final long[] SOS_PATTERN = new long[]{0, 80, 60, 80, 60, 160};
 
     private static class WatchTarget {
@@ -76,6 +87,11 @@ public class WalkWiseSafetyService extends Service implements SensorEventListene
     private final Map<String, Long> lastAlertedAt = new HashMap<>();
     private boolean nightMode = false;
     private boolean ambientMode = false;
+    private boolean riderMode = false;
+    private String lang = "en";
+    private long lastFallAlertAt = 0L;
+    private TextToSpeech tts;
+    private boolean ttsReady = false;
 
     @Override
     public void onCreate() {
@@ -83,13 +99,57 @@ public class WalkWiseSafetyService extends Service implements SensorEventListene
         createChannels();
         sensorManager = (SensorManager) getSystemService(Context.SENSOR_SERVICE);
         locationManager = (LocationManager) getSystemService(Context.LOCATION_SERVICE);
+        tts = new TextToSpeech(this, status -> {
+            if (status == TextToSpeech.SUCCESS && tts != null) {
+                ttsReady = true;
+                applyTtsLanguage();
+            }
+        });
+    }
+
+    private void applyTtsLanguage() {
+        if (!ttsReady || tts == null) return;
+        Locale locale;
+        if ("hi".equals(lang)) {
+            locale = new Locale("hi", "IN");
+        } else if ("mr".equals(lang)) {
+            locale = new Locale("mr", "IN");
+        } else {
+            locale = new Locale("en", "IN");
+        }
+        int res = tts.setLanguage(locale);
+        if (res == TextToSpeech.LANG_MISSING_DATA || res == TextToSpeech.LANG_NOT_SUPPORTED) {
+            tts.setLanguage(Locale.ENGLISH);
+        }
+    }
+
+    private void speakCue(String enText, String hiText, String mrText) {
+        if (!ttsReady || tts == null) return;
+        String msg = "hi".equals(lang) ? hiText : ("mr".equals(lang) ? mrText : enText);
+        tts.speak(msg, TextToSpeech.QUEUE_FLUSH, null, "ww_cue_" + System.currentTimeMillis());
     }
 
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
+        if (intent != null && ACTION_CANCEL_SOS.equals(intent.getAction())) {
+            NotificationManager nm = getSystemService(NotificationManager.class);
+            if (nm != null) nm.cancel(SOS_NOTIF_ID);
+            if (tts != null && ttsReady) tts.stop();
+            return START_STICKY;
+        }
         if (intent != null) {
             if (intent.hasExtra(EXTRA_NIGHT_MODE)) {
                 nightMode = intent.getBooleanExtra(EXTRA_NIGHT_MODE, false);
+            }
+            if (intent.hasExtra(EXTRA_RIDER_MODE)) {
+                riderMode = intent.getBooleanExtra(EXTRA_RIDER_MODE, false);
+            }
+            if (intent.hasExtra(EXTRA_LANG)) {
+                String nextLang = intent.getStringExtra(EXTRA_LANG);
+                if ("hi".equals(nextLang) || "mr".equals(nextLang) || "en".equals(nextLang)) {
+                    lang = nextLang;
+                    applyTtsLanguage();
+                }
             }
             if (intent.hasExtra(EXTRA_CROSSINGS) || intent.hasExtra(EXTRA_HAZARDS)) {
                 parseWatchTargets(
@@ -106,10 +166,13 @@ public class WalkWiseSafetyService extends Service implements SensorEventListene
             ambientMode = true;
         }
 
-        String notifTitle = ambientMode ? "WalkWise Ambient Guard active" : "WalkWise Guard active";
-        String notifText = ambientMode
-            ? "No route needed — watching " + watchTargets.size() + " crossings & hazards"
-            : "Monitoring " + watchTargets.size() + " crossing/hazard point(s)";
+        String modeTag = riderMode ? "Rider Audio" : (ambientMode ? "Ambient" : "Route");
+        String notifTitle = "WalkWise " + modeTag + " Guard active";
+        String notifText = riderMode
+            ? "Audio-only alerts · watching " + watchTargets.size() + " hazards & crossings"
+            : (ambientMode
+                ? "No route needed — watching " + watchTargets.size() + " crossings & hazards"
+                : "Monitoring " + watchTargets.size() + " crossing/hazard point(s)");
 
         Notification notification = new NotificationCompat.Builder(this, CHANNEL_BG)
             .setContentTitle(notifTitle)
@@ -221,6 +284,14 @@ public class WalkWiseSafetyService extends Service implements SensorEventListene
             if (step != null) {
                 sensorManager.registerListener(this, step, SensorManager.SENSOR_DELAY_NORMAL);
             }
+            Sensor accel = sensorManager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER);
+            if (accel != null) {
+                sensorManager.registerListener(this, accel, SensorManager.SENSOR_DELAY_NORMAL);
+            }
+            Sensor light = sensorManager.getDefaultSensor(Sensor.TYPE_LIGHT);
+            if (light != null) {
+                sensorManager.registerListener(this, light, SensorManager.SENSOR_DELAY_NORMAL);
+            }
         }
         if (locationManager != null && hasLocationPermission()) {
             try {
@@ -264,11 +335,58 @@ public class WalkWiseSafetyService extends Service implements SensorEventListene
 
     @Override
     public void onSensorChanged(SensorEvent event) {
-        if (event.sensor.getType() == Sensor.TYPE_STEP_DETECTOR) {
-            long now = System.currentTimeMillis();
+        int type = event.sensor.getType();
+        long now = System.currentTimeMillis();
+        if (type == Sensor.TYPE_STEP_DETECTOR) {
             stepTimestamps.addLast(now);
             while (!stepTimestamps.isEmpty() && now - stepTimestamps.peekFirst() > 10_000L) {
                 stepTimestamps.removeFirst();
+            }
+        } else if (type == Sensor.TYPE_LIGHT && event.values.length > 0) {
+            lastLux = event.values[0];
+        } else if (type == Sensor.TYPE_ACCELEROMETER && event.values.length >= 3) {
+            float ax = event.values[0], ay = event.values[1], az = event.values[2];
+            double mag = Math.sqrt(ax * ax + ay * ay + az * az);
+            if (mag >= IMPACT_THRESHOLD_MS2 && now - lastFallAlertAt > FALL_COOLDOWN_MS) {
+                lastFallAlertAt = now;
+                fireFallSosNotification();
+            }
+        }
+    }
+
+    private void fireFallSosNotification() {
+        Intent cancelIntent = new Intent(this, WalkWiseSafetyService.class);
+        cancelIntent.setAction(ACTION_CANCEL_SOS);
+        PendingIntent cancelPi = PendingIntent.getService(
+            this, 201, cancelIntent, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
+        );
+        Intent callIntent = new Intent(Intent.ACTION_DIAL, Uri.parse("tel:112"));
+        callIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        PendingIntent callPi = PendingIntent.getActivity(
+            this, 202, callIntent, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
+        );
+        NotificationCompat.Builder b = new NotificationCompat.Builder(this, CHANNEL_ALERT)
+            .setContentTitle("Possible fall or crash detected")
+            .setContentText("Are you okay? Tap Call 112 for help or Dismiss if safe.")
+            .setSmallIcon(android.R.drawable.ic_dialog_alert)
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setCategory(NotificationCompat.CATEGORY_ALARM)
+            .addAction(android.R.drawable.ic_menu_call, "Call 112", callPi)
+            .addAction(android.R.drawable.ic_menu_close_clear_cancel, "I'm okay", cancelPi)
+            .setAutoCancel(true);
+        NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
+        if (nm != null) nm.notify(SOS_NOTIF_ID, b.build());
+        speakCue(
+            "Possible fall detected. Check your phone or call 112.",
+            "गिरने या टक्कर का संकेत मिला। अगर ठीक न हों तो 112 पर कॉल करें।",
+            "पडण्याचा किंवा अपघाताचा इशारा. मदत हवी असल्यास 112 वर कॉल करा."
+        );
+        Vibrator v = (Vibrator) getSystemService(Context.VIBRATOR_SERVICE);
+        if (v != null && v.hasVibrator()) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                v.vibrate(VibrationEffect.createWaveform(SOS_PATTERN, -1));
+            } else {
+                v.vibrate(SOS_PATTERN, -1);
             }
         }
     }
@@ -282,8 +400,9 @@ public class WalkWiseSafetyService extends Service implements SensorEventListene
         float accuracyM = location.hasAccuracy() ? location.getAccuracy() : 99f;
 
         boolean walking = speedMs >= 0.4f && speedMs <= 2.6f && stepTimestamps.size() >= 4;
-        if (!walking) {
-            return; // Passenger in BEST bus / auto / train — stay silent
+        boolean riding = riderMode && speedMs >= 2.8f && speedMs <= 22.0f;
+        if (!walking && !riding) {
+            return; // Passenger in BEST bus / auto / train or stationary — stay silent
         }
 
         long now = System.currentTimeMillis();
@@ -300,23 +419,37 @@ public class WalkWiseSafetyService extends Service implements SensorEventListene
             return;
         }
 
-        double triggerRadiusM = Math.min(45.0, 25.0 + 1.5 * accuracyM);
+        double triggerRadiusM = riding ? 60.0 : Math.min(45.0, 25.0 + 1.5 * accuracyM);
         double curLat = location.getLatitude();
         double curLon = location.getLongitude();
-        // Fast ~66m bounding-box pre-filter before calling distanceBetween across 1,200+ ambient points
-        double degPad = 0.0006;
+        // Fast ~78m bounding-box pre-filter before calling distanceBetween across 1,200+ ambient points
+        double degPad = 0.0007;
         float[] distOut = new float[1];
         for (WatchTarget t : watchTargets) {
             if (Math.abs(t.lat - curLat) > degPad || Math.abs(t.lon - curLon) > degPad) {
                 continue;
             }
-            double rad = t.isHazard ? Math.min(triggerRadiusM, 25.0) : triggerRadiusM;
+            double rad = t.isHazard ? (riding ? 45.0 : Math.min(triggerRadiusM, 25.0)) : triggerRadiusM;
             Location.distanceBetween(curLat, curLon, t.lat, t.lon, distOut);
             if (distOut[0] <= rad) {
                 Long last = lastAlertedAt.get(t.id);
                 if (last == null || now - last > ALERT_COOLDOWN_MS) {
                     lastAlertedAt.put(t.id, now);
-                    sendAlert(this, t.title, t.body + " (" + Math.round(distOut[0]) + " m)");
+                    String darkSuffix = (lastLux >= 0f && lastLux < 5f) ? " (unlit stretch)" : "";
+                    sendAlert(this, t.title + darkSuffix, t.body + " (" + Math.round(distOut[0]) + " m)");
+                    if (t.isHazard) {
+                        speakCue(
+                            "Caution: road hazard ahead. Slow down and watch your step.",
+                            "सावधान: आगे सड़क पर खतरा है। धीरे चलें।",
+                            "सावधान: पुढे रस्त्यावर धोका आहे. हळू चला."
+                        );
+                    } else {
+                        speakCue(
+                            "Crossing ahead. Look up and check traffic both ways.",
+                            "आगे क्रॉसिंग है। ऊपर देखें और दोनों तरफ ट्रैफिक जांचें।",
+                            "पुढे क्रॉसिंग आहे. वर पहा आणि दोन्ही बाजूला वाहतूक तपासा."
+                        );
+                    }
                     break;
                 }
             }
@@ -350,6 +483,11 @@ public class WalkWiseSafetyService extends Service implements SensorEventListene
         isRunning = false;
         if (sensorManager != null) sensorManager.unregisterListener(this);
         if (locationManager != null) locationManager.removeUpdates(this);
+        if (tts != null) {
+            tts.stop();
+            tts.shutdown();
+            tts = null;
+        }
         super.onDestroy();
     }
 

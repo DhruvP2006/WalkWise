@@ -3,9 +3,11 @@ import { BellRing, Bus, Camera, Eye, MapPinOff, Smartphone, Square, SunMedium, V
 import { analyzeVisionFrame, type VisionAnalysisResponse } from '../api';
 import {
   isAndroidNative,
+  openNativeBatterySettings,
   startNativeGuard,
   stopNativeGuard,
   triggerNativeAlert,
+  type AlertLang,
 } from '../native/safetyBridge';
 import type { HazardPin, RouteCrossing } from '../types';
 
@@ -144,6 +146,12 @@ export function GuardPanel({
 }: GuardPanelProps) {
   const [selectedId, setSelectedId] = useState<ScenarioId>('distracted');
   const [liveSensorsOn, setLiveSensorsOn] = useState(false);
+  const [riderMode, setRiderMode] = useState<boolean>(() => localStorage.getItem('ww_rider') === '1');
+  const [alertLang, setAlertLang] = useState<AlertLang>(() => {
+    const saved = localStorage.getItem('ww_lang');
+    return saved === 'hi' || saved === 'mr' ? saved : 'en';
+  });
+  const [fallCountdown, setFallCountdown] = useState<number | null>(null);
   const [livePitch, setLivePitch] = useState<number | null>(null);
   const [lastFeedback, setLastFeedback] = useState<string | null>(null);
   const [visionResult, setVisionResult] = useState<VisionAnalysisResponse | null>(null);
@@ -224,6 +232,20 @@ export function GuardPanel({
       if (previewUrl) URL.revokeObjectURL(previewUrl);
     };
   }, [previewUrl]);
+
+  useEffect(() => {
+    localStorage.setItem('ww_rider', riderMode ? '1' : '0');
+  }, [riderMode]);
+
+  useEffect(() => {
+    localStorage.setItem('ww_lang', alertLang);
+  }, [alertLang]);
+
+  useEffect(() => {
+    if (fallCountdown === null || fallCountdown <= 0) return;
+    const t = window.setTimeout(() => setFallCountdown((c) => (c !== null ? c - 1 : null)), 1000);
+    return () => window.clearTimeout(t);
+  }, [fallCountdown]);
 
   useEffect(() => {
     if (!liveCamOn && previewUrl && visionResult) {
@@ -354,13 +376,15 @@ export function GuardPanel({
     }
     if (isAndroidNative()) {
       try {
-        const started = await startNativeGuard(crossings, hazards, nightMode);
+        const started = await startNativeGuard(crossings, hazards, nightMode, riderMode, alertLang);
         onBgGuardChange(started);
         setLastFeedback(
           started
-            ? crossings.length > 0
-              ? `Background guard armed (${crossings.length} crossings, ${hazards.length} hazards).`
-              : 'Ambient guard armed — watching nearby crossings & hazards (no route needed).'
+            ? riderMode
+              ? 'Rider Audio Guard armed — audio-only alerts for potholes, drains & crossings.'
+              : crossings.length > 0
+                ? `Background guard armed (${crossings.length} crossings, ${hazards.length} hazards).`
+                : 'Ambient guard armed — watching nearby crossings & hazards (no route needed).'
             : 'Could not start background guard.',
         );
       } catch (err) {
@@ -513,6 +537,112 @@ export function GuardPanel({
           <SunMedium className="h-4 w-4" aria-hidden="true" />
           Visibility Beacon
         </button>
+      </div>
+
+      {/* Mode, Offline Voice Language & Fall/Crash SOS */}
+      <div
+        className="space-y-3 rounded-xl px-3.5 py-3"
+        style={{ background: 'var(--surface)', border: '1px solid var(--border)' }}
+      >
+        <div className="flex items-center justify-between gap-2">
+          <div>
+            <p className="text-sm font-semibold">Two-Wheeler Rider Mode</p>
+            <p className="text-xs" style={{ color: 'var(--ink-muted)' }}>
+              Audio-only alerts at 10–80 km/h (60 m warning radius).
+            </p>
+          </div>
+          <button
+            type="button"
+            aria-pressed={riderMode}
+            onClick={() => setRiderMode((v) => !v)}
+            className="ww-transition rounded-full px-3.5 py-1.5 text-xs font-bold"
+            style={{
+              background: riderMode ? 'var(--balanced)' : 'var(--surface-muted)',
+              color: riderMode ? '#ffffff' : 'var(--ink)',
+            }}
+          >
+            {riderMode ? 'On' : 'Off'}
+          </button>
+        </div>
+
+        <div className="flex items-center justify-between gap-2">
+          <p className="text-xs font-semibold" style={{ color: 'var(--ink-secondary)' }}>
+            Offline voice cues
+          </p>
+          <div className="flex gap-1.5" role="group" aria-label="Voice alert language">
+            {(
+              [
+                ['en', 'EN'],
+                ['hi', 'हिन्दी'],
+                ['mr', 'मराठी'],
+              ] as const
+            ).map(([code, label]) => (
+              <button
+                key={code}
+                type="button"
+                aria-pressed={alertLang === code}
+                onClick={() => setAlertLang(code)}
+                className="ww-transition rounded-lg px-2.5 py-1 text-xs font-semibold"
+                style={{
+                  background: alertLang === code ? 'var(--ink)' : 'var(--surface-muted)',
+                  color: alertLang === code ? 'var(--bg)' : 'var(--ink)',
+                }}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+          <button
+            type="button"
+            onClick={() => setFallCountdown(15)}
+            className="ww-transition rounded-lg px-3 py-1.5 text-xs font-semibold"
+            style={{ background: 'var(--surface-muted)', color: 'var(--ink)' }}
+          >
+            Simulate Fall SOS
+          </button>
+          {isAndroidNative() && (
+            <button
+              type="button"
+              onClick={() => void openNativeBatterySettings()}
+              className="ww-transition rounded-lg px-3 py-1.5 text-xs font-semibold"
+              style={{ background: 'var(--surface-muted)', color: 'var(--ink)' }}
+            >
+              Prevent Battery Kill
+            </button>
+          )}
+        </div>
+
+        {fallCountdown !== null && (
+          <div
+            role="alert"
+            className="space-y-2 rounded-xl p-3"
+            style={{ background: '#7f1d1d', color: '#ffffff' }}
+          >
+            <p className="text-sm font-bold">
+              {fallCountdown > 0
+                ? `Possible fall detected — SOS in ${fallCountdown}s`
+                : 'Ready to call emergency services (112)'}
+            </p>
+            <div className="flex gap-2">
+              <a
+                href="tel:112"
+                className="flex-1 rounded-lg bg-white py-2 text-center text-xs font-bold text-red-900"
+              >
+                Call 112
+              </a>
+              <button
+                type="button"
+                onClick={() => setFallCountdown(null)}
+                className="flex-1 rounded-lg border border-red-200 py-2 text-xs font-bold text-white"
+              >
+                I&apos;m okay (Cancel)
+              </button>
+            </div>
+          </div>
+        )}
       </div>
 
       {lastFeedback && (

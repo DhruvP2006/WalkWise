@@ -1,12 +1,15 @@
 import { registerPlugin, Capacitor } from '@capacitor/core';
 import type { HazardPin, RouteCrossing } from '../types';
 
+export type AlertLang = 'en' | 'hi' | 'mr';
+
 interface WalkWiseSafetyNative {
-  startGuard(opts: { crossingsJson: string; hazardsJson: string; nightMode: boolean }): Promise<{ running: boolean }>;
-  updateWatchlist(opts: { crossingsJson: string; hazardsJson: string; nightMode: boolean }): Promise<void>;
+  startGuard(opts: { crossingsJson: string; hazardsJson: string; nightMode: boolean; riderMode?: boolean; lang?: AlertLang }): Promise<{ running: boolean }>;
+  updateWatchlist(opts: { crossingsJson: string; hazardsJson: string; nightMode: boolean; riderMode?: boolean; lang?: AlertLang }): Promise<void>;
   stopGuard(): Promise<{ running: boolean }>;
   triggerSosAlert(opts: { title: string; body: string }): Promise<void>;
   setTorchBeacon(opts: { enabled: boolean }): Promise<{ enabled: boolean }>;
+  openBatterySettings(): Promise<void>;
   consumePendingSharedPin(): Promise<{ hasPin: boolean; lat?: number; lon?: number; label?: string }>;
 }
 
@@ -18,12 +21,16 @@ export async function startNativeGuard(
   crossings: RouteCrossing[],
   hazards: HazardPin[],
   nightMode: boolean,
+  riderMode = false,
+  lang: AlertLang = 'en',
 ): Promise<boolean> {
   if (!isAndroidNative()) return false;
   const res = await nativePlugin.startGuard({
     crossingsJson: JSON.stringify(crossings),
     hazardsJson: JSON.stringify(hazards),
     nightMode,
+    riderMode,
+    lang,
   });
   return res.running;
 }
@@ -32,13 +39,27 @@ export async function syncNativeWatchlist(
   crossings: RouteCrossing[],
   hazards: HazardPin[],
   nightMode: boolean,
+  riderMode = false,
+  lang: AlertLang = 'en',
 ): Promise<void> {
   if (!isAndroidNative()) return;
   await nativePlugin.updateWatchlist({
     crossingsJson: JSON.stringify(crossings),
     hazardsJson: JSON.stringify(hazards),
     nightMode,
+    riderMode,
+    lang,
   });
+}
+
+export async function openNativeBatterySettings(): Promise<boolean> {
+  if (!isAndroidNative()) return false;
+  try {
+    await nativePlugin.openBatterySettings();
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 export async function stopNativeGuard(): Promise<void> {
