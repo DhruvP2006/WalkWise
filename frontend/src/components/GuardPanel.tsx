@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { BellRing, Bus, Camera, Eye, MapPinOff, Smartphone, Square, SunMedium, Video, Volume2 } from 'lucide-react';
-import { analyzeVisionFrame, type VisionAnalysisResponse } from '../api';
+import { analyzeVisionFrame, getApiBase, setApiBase, type VisionAnalysisResponse } from '../api';
 import {
   cancelNativeSos,
   isAndroidNative,
@@ -155,6 +155,7 @@ export function GuardPanel({
   });
   const [highContrast, setHighContrast] = useState<boolean>(() => localStorage.getItem('ww_hc') === '1');
   const [fallCountdown, setFallCountdown] = useState<number | null>(null);
+  const [serverUrl, setServerUrl] = useState<string>(() => getApiBase());
   const [livePitch, setLivePitch] = useState<number | null>(null);
   const [lastFeedback, setLastFeedback] = useState<string | null>(null);
   const [visionResult, setVisionResult] = useState<VisionAnalysisResponse | null>(null);
@@ -708,14 +709,13 @@ export function GuardPanel({
           className="ww-transition rounded-full px-3.5 py-1.5 text-xs font-semibold"
           style={{
             background: liveSensorsOn ? 'var(--safest)' : 'var(--surface-muted)',
-            color: liveSensorsOn ? '#ffffff' : 'var(--ink)',
+            color: liveSensorsOn ? (nightMode || highContrast ? '#000000' : '#ffffff') : 'var(--ink)',
           }}
         >
           {liveSensorsOn ? 'On' : 'Off'}
         </button>
       </div>
 
-      {/* Event-triggered Forward Vision check (YOLOX-Nano ONNX + Quality Gate) */}
       <section
         className="space-y-3 rounded-xl p-3.5"
         style={{ background: 'var(--surface)', border: '1px solid var(--border)' }}
@@ -728,6 +728,30 @@ export function GuardPanel({
             </p>
           </div>
         </div>
+        {(isAndroidNative() || serverUrl || visionErr) && (
+          <div className="space-y-1">
+            <label htmlFor="ww-vision-url" className="block text-[11px] font-medium" style={{ color: 'var(--ink-muted)' }}>
+              Vision Server URL (same Wi-Fi)
+            </label>
+            <input
+              id="ww-vision-url"
+              type="url"
+              value={serverUrl}
+              onChange={(e) => {
+                setServerUrl(e.target.value);
+                setApiBase(e.target.value);
+                setVisionErr(null);
+              }}
+              placeholder="http://192.168.1.20:8010"
+              className="w-full rounded-lg px-2.5 py-1.5 text-xs"
+              style={{
+                background: 'var(--surface-muted)',
+                color: 'var(--ink)',
+                border: '1px solid var(--border)',
+              }}
+            />
+          </div>
+        )}
         <input
           ref={fileInputRef}
           type="file"
