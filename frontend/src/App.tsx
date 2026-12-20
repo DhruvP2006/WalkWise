@@ -8,6 +8,7 @@ import {
   Moon,
   Navigation,
   PhoneCall,
+  Play,
   RefreshCw,
   Share2,
   ShieldCheck,
@@ -39,6 +40,7 @@ import { PlaceSearchInput } from './components/PlaceSearchInput';
 import { GuardPanel } from './components/GuardPanel';
 import { HazardsPanel } from './components/HazardsPanel';
 import { AuditPanel } from './components/AuditPanel';
+import { GuidedTour, TOUR_STEPS } from './components/GuidedTour';
 import { WalkWiseLogo } from './components/WalkWiseLogo';
 import {
   consumePendingSharedPin,
@@ -108,6 +110,25 @@ export function App() {
 
   const [sosNotice, setSosNotice] = useState<string | null>(null);
   const [bgGuardRunning, setBgGuardRunning] = useState(false);
+  const [tourStep, setTourStep] = useState<number | null>(() =>
+    localStorage.getItem('ww_tour_seen') === '1' ? null : 0,
+  );
+
+  const goToTourStep = useCallback((idx: number) => {
+    const step = TOUR_STEPS[idx];
+    if (!step) return;
+    setTourStep(idx);
+    setTab(step.tab);
+    if (typeof step.nightMode === 'boolean') {
+      setNightMode(step.nightMode);
+      if (!step.nightMode) setLateNight(false);
+    }
+  }, []);
+
+  const closeTour = useCallback(() => {
+    localStorage.setItem('ww_tour_seen', '1');
+    setTourStep(null);
+  }, []);
   const routeReqIdRef = useRef(0);
   const searchNoticeTimerRef = useRef<number | null>(null);
   const sosNoticeTimerRef = useRef<number | null>(null);
@@ -455,6 +476,15 @@ export function App() {
         </div>
 
         <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => goToTourStep(0)}
+            className="ww-transition ww-press inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold"
+            style={{ background: 'var(--surface-muted)', color: 'var(--ink)' }}
+          >
+            <Play className="h-3 w-3" aria-hidden="true" />
+            Demo
+          </button>
           <button
             type="button"
             aria-pressed={nightMode}
@@ -933,6 +963,10 @@ export function App() {
             Stop Beacon
           </button>
         </div>
+      )}
+
+      {tourStep !== null && (
+        <GuidedTour stepIndex={tourStep} onStepChange={goToTourStep} onClose={closeTour} />
       )}
     </div>
   );
