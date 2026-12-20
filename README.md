@@ -26,7 +26,7 @@
 </p>
 
 <p align="center">
-  <sub>Walkthrough captured with <a href="https://getopenscreen.com/">OpenScreen</a> · <a href="docs/demo/walkwise-demo.mp4">Watch / download full 1080p MP4 (8.8 MB)</a></sub>
+  <sub>76s walkthrough exported with <a href="https://getopenscreen.com/">OpenScreen</a> · <a href="docs/demo/walkwise-demo.mp4">Watch / download full 1080p MP4 (18.4 MB)</a></sub>
 </p>
 
 ---
@@ -43,9 +43,11 @@
 
 ---
 
-## 1. Problem
+## 1. Theme, Problem & Evidence
 
-Pedestrians account for **20.6%** of all road deaths in India (**~36,500+ lives/year**; MoRTH *Road Accidents in India* 2024, up from 35,221 in 2023 and 32,825 in 2022) and **40%** of all road fatalities in Mumbai (**54%** of fatal hit-and-runs; Mumbai Traffic Police & BIGRS 2023). People aged **18–45** represent **66.1%** of road deaths. Missing or encroached footpaths, uncontrolled arterial crossings, and poor night lighting turn everyday walks fatal—compounded when navigation apps pull a pedestrian's eyes to the screen right before stepping off the curb (~80% of Indian drivers flag phone-using pedestrians at crossings as high risk; SaveLIFE Foundation).
+**Theme:** Protecting Two-Wheeler Riders and Pedestrians
+
+In India, **two-wheeler occupants (46.2%) and pedestrians (20.6%)** together account for **66.8% of all road deaths** (MoRTH *Road Accidents in India* 2024), with pedestrians alone losing **~36,500+ lives/year** (up from 35,221 in 2023 and 32,825 in 2022). People aged **18–45** represent **66.1%** of road deaths. In **Mumbai**, pedestrians make up **40%** of all road fatalities and **54%** of fatal hit-and-runs (Mumbai Traffic Police & BIGRS 2023). Missing or encroached footpaths, uncontrolled arterial crossings, open drains, and poor night lighting turn everyday walks fatal—compounded when navigation apps pull a pedestrian's eyes to the screen right before stepping off the curb (~80% of Indian drivers flag phone-using pedestrians at crossings as high risk; SaveLIFE Foundation).
 
 ---
 
@@ -54,9 +56,17 @@ Pedestrians account for **20.6%** of all road deaths in India (**~36,500+ lives/
 **WalkWise** is an offline-first, attention-aware pedestrian safety copilot piloted on **Mumbai** corridors:
 
 1. **Risk-Transparent Offline Routing + Custom Sliders:** Compares *Safest*, *Balanced*, and *Fastest* routes with ETA, Risk `/100`, explicit **Data Confidence**, tradeoffs, and 4 live priority sliders (*arterials, crossings, lighting, hazards*)—plus **1-tap `Navigate in Google Maps`** carrying safer waypoints. WalkWise never promises a route is completely safe.
-2. **Cross-App Background Crossing & Hazard Guard:** Runs inside Android's native `ForegroundService` (`WalkWiseSafetyService.java`) over Google Maps or a locked screen, using GPS + step cadence to stay silent inside BEST buses/autos, scale geofences dynamically under flyovers (`min(45m, 25m + 1.5 * acc)`), fire **SOS vibration + high-priority heads-up alerts**, and drive the **Crosswalk Visibility Beacon** (screen strobe + hardware rear torch via `CameraManager.setTorchMode`).
+2. **Route-Free Ambient Guard & Quick Settings Tile:** Runs inside Android's native `ForegroundService` (`WalkWiseSafetyService.java`) over Google Maps, WhatsApp, or a locked screen—even **without picking an A→B route**. Loads `ambient_watch.json` (**1,205 high-conflict crossings + 6 seeded hazards**, `119 KB`), toggles in 1 tap from the Android shade (`WalkWiseTileService.java`), stays silent inside BEST buses/autos via GPS + step cadence, scales geofences dynamically under flyovers (`min(45m, 25m + 1.5 * acc)`), fires **SOS vibration + high-priority heads-up alerts**, and drives the **Crosswalk Visibility Beacon** (screen strobe + hardware rear torch via `CameraManager.setTorchMode`).
 3. **Dual-Model Forward Vision + Live Camera Watch:** Runs **`yolox_nano.onnx`** (`3.49 MB`, vehicles/pedestrians/dogs/cows) + **`municipal_hazards.onnx`** (`10.13 MB`, `pothole`, `open_manhole`, `waste_pile`) behind a **Frame Quality Gate** (luminance, glare, rain/motion blur, pocket check).
 4. **1-Tap Dynamic Hazard Loop & Municipal Audit Export (`BMC / IRC:103`):** Proximity-validated (`<=100 m`) hazard reporting with `"Still there"` / `"Cleared"` voting, exponential TTL decay, and offline-capable **CSV / GeoJSON `IRC:103` Blackspot Exports** separating **`MISSING_FOOTPATH`** (Engineering) from **`OBSTRUCTED_FOOTPATH`** (Enforcement/Maintenance).
+
+**Novelty:** Route choice, attention-aware background guarding (with or without a route), forward open-drain/pothole vision, and civic `IRC:103` feedback adapt together—while communicating explicit uncertainty instead of claiming any route is safe.
+
+### Privacy by Design (DPDP Act 2023 Aligned)
+- **On-device sensors:** Step cadence, phone tilt, and crossing geofence checks run locally inside Android—no continuous GPS trails or background telemetry uploaded.
+- **Zero video or face storage:** Live Camera frames are analyzed transiently for hazards only; images are never saved to disk, logged, or used for facial recognition.
+- **Anonymous hazard voting:** Proximity verification (`<= 100 m`) uses an ephemeral, rotating `reporter_token`—no accounts, names, phone numbers, or persistent device IDs.
+- **Zero-PII civic exports:** Generated `IRC:103` CSV & GeoJSON audit reports contain only street-segment coordinates, timestamps, and footpath defect categories.
 
 ---
 
@@ -167,6 +177,7 @@ Push-Location frontend; npx cap sync android; cd android; .\gradlew.bat assemble
 | **EfficientDet-Lite0 INT8 (`.tflite`)** | Apache-2.0 | `4.39 MB` quantized TFLite/LiteRT detector staged for Android |
 | **Mumbai Traffic Police / BIGRS (2023) & MoRTH (2024)** | Public Reports | Empirical crash evidence (`40%` Mumbai pedestrian deaths, `54%` hit-and-runs) |
 | **Seeded Hazards (`data/hazards/seeded_mumbai.json`)** | PoC Sample | 6 corridor-snapped sample pins for Day-1 demonstration |
+| **Ambient Watch Pack (`android/.../assets/ambient_watch.json`)** | Derived (ODbL + PoC) | `119 KB` offline bundle: 1,205 high-conflict crossings (`C ≥ 0.5`) + 6 hazards |
 
 ---
 
