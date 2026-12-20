@@ -78,15 +78,30 @@ class WalkGraph:
         return best_edge, best_dist
 
     def _effective_night_risk(
-        self, edge: dict[str, Any], night_mode: bool, late_night: bool
+        self,
+        edge: dict[str, Any],
+        night_mode: bool,
+        late_night: bool,
+        lighting_overrides: dict[tuple[float, float], str] | None = None,
     ) -> float:
         base_n = float(edge["N"])
         if not night_mode and not late_night:
             return base_n
+        if lighting_overrides:
+            coords = edge.get("coords") or []
+            if coords:
+                mid = coords[len(coords) // 2]
+                cell = (round(round(mid[0] / 0.0005) * 0.0005, 4), round(round(mid[1] / 0.0005) * 0.0005, 4))
+                bucket = lighting_overrides.get(cell)
+                if bucket == "unlit":
+                    return max(base_n, 0.85)
+                if bucket == "dim":
+                    return max(base_n, 0.55)
+                if bucket == "lit":
+                    return min(base_n, 0.25)
         if edge["flags"]["lit_yes"]:
             return base_n
         if late_night and not edge["flags"]["lit_tagged"]:
-            # Late-night (22:30-05:30): regular shops close; keep only 24x7 anchors
             prior_dark = 0.55 if edge["flags"]["arterial"] else 0.80
             anchor_bonus = min(0.35, 0.14 * int(edge.get("poi_24x7", 0)))
             return max(0.25, prior_dark - anchor_bonus)
@@ -103,6 +118,7 @@ class WalkGraph:
         late_night: bool = False,
         hazard_penalties: dict[str, float] | None = None,
         custom_weights: tuple[float, float, float, float] | None = None,
+        lighting_overrides: dict[tuple[float, float], str] | None = None,
     ) -> dict[str, Any]:
         """Compute a single weighted A* path with full safety, confidence, and crossing metadata."""
         t0 = time.perf_counter()
@@ -147,7 +163,7 @@ class WalkGraph:
                 if nxt in closed:
                     continue
                 edge = ref.edge
-                n_risk = self._effective_night_risk(edge, night_mode, late_night)
+                n_risk = self._effective_night_risk(edge, night_mode, late_night, lighting_overrides)
                 h_pen = min(1.0, penalties.get(edge["id"], 0.0))
                 mult = 1.0 + (
                     w_e * edge["E"]
@@ -199,7 +215,7 @@ class WalkGraph:
 
             length = float(e["length_m"])
             total_m += length
-            n_risk = self._effective_night_risk(e, night_mode, late_night)
+            n_risk = self._effective_night_risk(e, night_mode, late_night, lighting_overrides)
             h_pen = min(1.0, penalties.get(e["id"], 0.0))
 
             seg_risk = 0.35 * e["E"] + 0.30 * e["C"] + 0.25 * n_risk + 0.10 * h_pen
@@ -209,7 +225,15 @@ class WalkGraph:
             if e["flags"]["arterial"] and not e["flags"]["has_sidewalk"]:
                 arterial_m += length
             if not e["flags"]["lit_yes"]:
-                unlit_or_untagged_night_m += length
+                is_override_lit = False
+                if lighting_overrides:
+                    ec = e.get("coords") or []
+                    if ec:
+                        mid = ec[len(ec) // 2]
+                        cell = (round(round(mid[0] / 0.0005) * 0.0005, 4), round(round(mid[1] / 0.0005) * 0.0005, 4))
+                        is_override_lit = lighting_overrides.get(cell) == "lit"
+                if not is_override_lit:
+                    unlit_or_untagged_night_m += length
             if e["C"] >= 0.45:
                 uncontrolled_crossings += 1
             if h_pen >= 0.3:
@@ -292,6 +316,7 @@ class WalkGraph:
         late_night: bool = False,
         hazard_penalties: dict[str, float] | None = None,
         custom_weights: tuple[float, float, float, float] | None = None,
+        lighting_overrides: dict[tuple[float, float], str] | None = None,
     ) -> dict[str, Any]:
         """Compute Fastest, Balanced, and Safest routes with honest tradeoff explanations."""
         results: dict[str, dict[str, Any]] = {}
@@ -306,6 +331,7 @@ class WalkGraph:
                 late_night=late_night,
                 hazard_penalties=hazard_penalties,
                 custom_weights=custom_weights if prof == "safest" else None,
+                lighting_overrides=lighting_overrides,
             )
 
         base = results["fastest"]

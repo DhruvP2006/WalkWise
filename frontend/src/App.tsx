@@ -419,12 +419,12 @@ export function App() {
   };
 
   useEffect(() => {
-    if (!activeRoute) return;
+    if (!activeRoute || !bgGuardRunning) return;
     const riderMode = localStorage.getItem('ww_rider') === '1';
     const rawLang = localStorage.getItem('ww_lang');
     const lang = rawLang === 'hi' || rawLang === 'mr' ? rawLang : 'en';
     void syncNativeWatchlist(activeRoute.crossings, hazards, nightMode, riderMode, lang);
-  }, [activeRoute, hazards, nightMode]);
+  }, [activeRoute, hazards, nightMode, bgGuardRunning]);
 
   const navItems: { id: AppTab; label: string; Icon: typeof Navigation }[] = [
     { id: 'routes', label: 'Routes', Icon: Navigation },

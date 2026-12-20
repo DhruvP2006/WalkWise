@@ -66,10 +66,15 @@ public class WalkWiseSafetyPlugin extends Plugin {
         svc.putExtra(WalkWiseSafetyService.EXTRA_NIGHT_MODE, Boolean.TRUE.equals(call.getBoolean("nightMode", false)));
         svc.putExtra(WalkWiseSafetyService.EXTRA_RIDER_MODE, Boolean.TRUE.equals(call.getBoolean("riderMode", false)));
         svc.putExtra(WalkWiseSafetyService.EXTRA_LANG, call.getString("lang", "en"));
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            ctx.startForegroundService(svc);
-        } else {
-            ctx.startService(svc);
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                ctx.startForegroundService(svc);
+            } else {
+                ctx.startService(svc);
+            }
+        } catch (IllegalStateException ex) {
+            call.reject("Could not start guard in background: " + ex.getMessage());
+            return;
         }
         JSObject ret = new JSObject();
         ret.put("running", true);
@@ -90,7 +95,10 @@ public class WalkWiseSafetyPlugin extends Plugin {
         svc.putExtra(WalkWiseSafetyService.EXTRA_NIGHT_MODE, Boolean.TRUE.equals(call.getBoolean("nightMode", false)));
         svc.putExtra(WalkWiseSafetyService.EXTRA_RIDER_MODE, Boolean.TRUE.equals(call.getBoolean("riderMode", false)));
         svc.putExtra(WalkWiseSafetyService.EXTRA_LANG, call.getString("lang", "en"));
-        ctx.startService(svc);
+        try {
+            ctx.startService(svc);
+        } catch (IllegalStateException ignored) {
+        }
         call.resolve();
     }
 
@@ -141,7 +149,10 @@ public class WalkWiseSafetyPlugin extends Plugin {
         if (WalkWiseSafetyService.isRunning) {
             Intent svc = new Intent(getContext(), WalkWiseSafetyService.class);
             svc.setAction(WalkWiseSafetyService.ACTION_CANCEL_SOS);
-            getContext().startService(svc);
+            try {
+                getContext().startService(svc);
+            } catch (IllegalStateException ignored) {
+            }
         }
         call.resolve();
     }

@@ -76,10 +76,10 @@ class RouteWeights(BaseModel):
 
 class RouteRequest(BaseModel):
     corridor: str = "bandra_hillrd"
-    origin_lat: float
-    origin_lon: float
-    dest_lat: float
-    dest_lon: float
+    origin_lat: float = Field(..., ge=-90, le=90)
+    origin_lon: float = Field(..., ge=-180, le=180)
+    dest_lat: float = Field(..., ge=-90, le=90)
+    dest_lon: float = Field(..., ge=-180, le=180)
     night_mode: bool = False
     late_night: bool = False
     weights: RouteWeights | None = None
@@ -87,13 +87,13 @@ class RouteRequest(BaseModel):
 
 class HazardCreateRequest(BaseModel):
     corridor: str
-    lat: float
-    lon: float
+    lat: float = Field(..., ge=-90, le=90)
+    lon: float = Field(..., ge=-180, le=180)
     type: HazardType
     note: str = Field(default="", max_length=240)
-    source: str = "user_1tap"
-    reporter_lat: float | None = None
-    reporter_lon: float | None = None
+    source: str = Field(default="user_1tap", max_length=32)
+    reporter_lat: float | None = Field(default=None, ge=-90, le=90)
+    reporter_lon: float | None = Field(default=None, ge=-180, le=180)
 
 
 class HazardVoteRequest(BaseModel):
@@ -102,7 +102,7 @@ class HazardVoteRequest(BaseModel):
 
 class AuditEventRequest(BaseModel):
     corridor: str
-    segment_id: str
+    segment_id: str = Field(..., min_length=1, max_length=64)
     action_type: AuditActionType
     hour_bucket: int | None = Field(default=None, ge=0, le=23)
 
@@ -413,11 +413,11 @@ def compute_routes(req: RouteRequest) -> dict[str, object]:
                 late_night=req.late_night,
                 hazard_penalties=penalties,
                 custom_weights=custom_weights,
+                lighting_overrides=STORE.get_lighting_overrides() if (req.night_mode or req.late_night) else None,
             )
         except ValueError as ex:
             raise HTTPException(status_code=400, detail=str(ex)) from ex
 
-    # 2. Outside pilot packs (e.g. Chembur, Powai, Colaba) -> NEVER snap to wrong corridor!
     dist_apart = haversine_m(req.origin_lat, req.origin_lon, req.dest_lat, req.dest_lon)
     if dist_apart < 10.0:
         raise HTTPException(status_code=400, detail="Start and destination are identical. Pick two different points.")
@@ -475,7 +475,10 @@ def vote_hazard(hazard_id: str, req: HazardVoteRequest) -> dict[str, object]:
 @app.post("/api/audit/events", status_code=201)
 def record_audit_event(req: AuditEventRequest) -> dict[str, str]:
     g = _get_graph(req.corridor)
-    STORE.log_audit_event(g, req.segment_id, req.action_type, hour_bucket=req.hour_bucket)
+    try:
+        STORE.log_audit_event(g, req.segment_id, req.action_type, hour_bucket=req.hour_bucket)
+    except KeyError as ex:
+        raise HTTPException(status_code=404, detail=str(ex)) from ex
     return {"status": "recorded"}
 
 
@@ -484,9 +487,10 @@ async def analyze_vision_frame(
     file: UploadFile = File(...),
     conf: float = Query(default=0.30, ge=0.1, le=0.9),
 ) -> dict[str, object]:
-    """Run Frame Quality Gate + YOLOX-Nano ONNX hazard detection on an uploaded street photo."""
-    raw = await file.read()
-    if not raw or len(raw) > 10 * 1024 * 1024:
+    """Run Frame Quality Gate + dual ONNX hazard detection on an uploaded street photo."""
+    max_bytes = 10 * 1024 * 1024
+    raw = await file.read(max_bytes + 1)
+    if not raw or len(raw) > max_bytes:
         raise HTTPException(status_code=400, detail="Provide an image file under 10 MB.")
     try:
         return VISION.analyze_bytes(raw, conf_thr=conf)

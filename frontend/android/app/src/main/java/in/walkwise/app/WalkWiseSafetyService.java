@@ -193,14 +193,19 @@ public class WalkWiseSafetyService extends Service implements SensorEventListene
             return START_NOT_STICKY;
         }
 
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            startForeground(
-                BG_NOTIF_ID,
-                notification,
-                ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION
-            );
-        } else {
-            startForeground(BG_NOTIF_ID, notification);
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                startForeground(
+                    BG_NOTIF_ID,
+                    notification,
+                    ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION
+                );
+            } else {
+                startForeground(BG_NOTIF_ID, notification);
+            }
+        } catch (SecurityException | IllegalStateException ex) {
+            stopSelf();
+            return START_NOT_STICKY;
         }
 
         isRunning = true;
@@ -525,6 +530,7 @@ public class WalkWiseSafetyService extends Service implements SensorEventListene
         if (sensorManager != null) sensorManager.unregisterListener(this);
         if (locationManager != null) locationManager.removeUpdates(this);
         if (tts != null) {
+            ttsReady = false;
             tts.stop();
             tts.shutdown();
             tts = null;

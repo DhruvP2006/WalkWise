@@ -330,7 +330,9 @@ class HazardAuditStore:
         hour_bucket: int | None = None,
     ) -> None:
         """Upsert an anonymized municipal audit counter (no PII or user IDs)."""
-        edge = graph.edge_by_id.get(segment_id) or graph.edges[0]
+        edge = graph.edge_by_id.get(segment_id)
+        if edge is None:
+            raise KeyError(f"Unknown segment_id: {segment_id}")
         mid = edge["coords"][len(edge["coords"]) // 2]
         hr = (
             hour_bucket
@@ -506,3 +508,17 @@ class HazardAuditStore:
                 "bucket": bucket,
             })
         return out
+
+    def get_lighting_overrides(self, min_samples: int = 2) -> dict[tuple[float, float], str]:
+        """Return verified (~55m cell) lighting buckets for router night-risk overrides."""
+        with self._connect() as conn:
+            rows = conn.execute(
+                "SELECT grid_lat, grid_lon, lux_sum, sample_count FROM lighting_cells WHERE sample_count >= ?",
+                (min_samples,),
+            ).fetchall()
+        overrides: dict[tuple[float, float], str] = {}
+        for r in rows:
+            avg_lux = r["lux_sum"] / max(1, r["sample_count"])
+            bucket = "unlit" if avg_lux < 5.0 else ("dim" if avg_lux < 20.0 else "lit")
+            overrides[(float(r["grid_lat"]), float(r["grid_lon"]))] = bucket
+        return overrides

@@ -48,6 +48,29 @@
   --focus: #60a5fa;
 }
 
+[data-high-contrast="true"] {
+  color-scheme: dark;
+  --bg: #000000;
+  --surface: #0a0a0a;
+  --surface-muted: #1a1a1a;
+  --ink: #ffffff;
+  --ink-secondary: #f1f5f9;
+  --ink-muted: #e2e8f0;
+  --border: #ffffff;
+  --border-strong: #ffffff;
+  --safest: #4ade80;
+  --safest-bg: #052e16;
+  --balanced: #93c5fd;
+  --balanced-bg: #172554;
+  --fastest: #f8fafc;
+  --fastest-bg: #1a1a1a;
+  --warn: #fde047;
+  --warn-bg: #2e2000;
+  --danger: #ff6b6b;
+  --danger-bg: #3b0a0a;
+  --focus: #fde047;
+}
+
 @media (pointer: coarse) {
   :root {
     --target-size: 48px;

@@ -153,6 +153,7 @@ export function GuardPanel({
     const saved = localStorage.getItem('ww_lang');
     return saved === 'hi' || saved === 'mr' ? saved : 'en';
   });
+  const [highContrast, setHighContrast] = useState<boolean>(() => localStorage.getItem('ww_hc') === '1');
   const [fallCountdown, setFallCountdown] = useState<number | null>(null);
   const [livePitch, setLivePitch] = useState<number | null>(null);
   const [lastFeedback, setLastFeedback] = useState<string | null>(null);
@@ -237,17 +238,16 @@ export function GuardPanel({
 
   useEffect(() => {
     localStorage.setItem('ww_rider', riderMode ? '1' : '0');
-    if (bgGuardRunning) {
-      void syncNativeWatchlist(crossings, hazards, nightMode, riderMode, alertLang);
-    }
-  }, [riderMode, bgGuardRunning, crossings, hazards, nightMode, alertLang]);
-
-  useEffect(() => {
     localStorage.setItem('ww_lang', alertLang);
     if (bgGuardRunning) {
       void syncNativeWatchlist(crossings, hazards, nightMode, riderMode, alertLang);
     }
-  }, [alertLang, bgGuardRunning, crossings, hazards, nightMode, riderMode]);
+  }, [riderMode, alertLang, bgGuardRunning, crossings, hazards, nightMode]);
+
+  useEffect(() => {
+    localStorage.setItem('ww_hc', highContrast ? '1' : '0');
+    document.documentElement.dataset.highContrast = highContrast ? 'true' : 'false';
+  }, [highContrast]);
 
   useEffect(() => {
     if (fallCountdown === null || fallCountdown <= 0) return;
@@ -523,7 +523,7 @@ export function GuardPanel({
           className="ww-transition rounded-full px-4 py-1.5 text-xs font-bold"
           style={{
             background: bgGuardRunning ? 'var(--safest)' : 'var(--ink)',
-            color: bgGuardRunning ? '#ffffff' : 'var(--bg)',
+            color: bgGuardRunning ? (nightMode || highContrast ? '#000000' : '#ffffff') : 'var(--bg)',
           }}
         >
           {bgGuardRunning ? 'Active' : 'Start'}
@@ -574,7 +574,7 @@ export function GuardPanel({
             className="ww-transition rounded-full px-3.5 py-1.5 text-xs font-bold"
             style={{
               background: riderMode ? 'var(--balanced)' : 'var(--surface-muted)',
-              color: riderMode ? '#ffffff' : 'var(--ink)',
+              color: riderMode ? (nightMode || highContrast ? '#000000' : '#ffffff') : 'var(--ink)',
             }}
           >
             {riderMode ? 'On' : 'Off'}
@@ -608,6 +608,27 @@ export function GuardPanel({
               </button>
             ))}
           </div>
+        </div>
+
+        <div className="flex items-center justify-between gap-2">
+          <div>
+            <p className="text-sm font-semibold">High-Contrast / Low-Vision</p>
+            <p className="text-xs" style={{ color: 'var(--ink-muted)' }}>
+              Maximum contrast borders &amp; text for visibility.
+            </p>
+          </div>
+          <button
+            type="button"
+            aria-pressed={highContrast}
+            onClick={() => setHighContrast((v) => !v)}
+            className="ww-transition rounded-full px-3.5 py-1.5 text-xs font-bold"
+            style={{
+              background: highContrast ? '#fde047' : 'var(--surface-muted)',
+              color: highContrast ? '#000000' : 'var(--ink)',
+            }}
+          >
+            {highContrast ? 'On' : 'Off'}
+          </button>
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-2 pt-1">

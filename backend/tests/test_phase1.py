@@ -151,3 +151,8 @@ def test_anonymous_lighting_samples_and_validation(client: TestClient) -> None:
     assert summary.status_code == 200
     assert len(summary.json()["cells"]) == 1
     assert "zero PII" in summary.json()["privacy"]
+
+    import walkwise.app as app_mod
+    overrides = app_mod.STORE.get_lighting_overrides(min_samples=2)
+    assert len(overrides) == 1
+    assert next(iter(overrides.values())) == "unlit"
