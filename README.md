@@ -26,7 +26,7 @@
 </p>
 
 <p align="center">
-  <sub>76s walkthrough exported with <a href="https://getopenscreen.com/">OpenScreen</a> · <a href="docs/demo/walkwise-demo.mp4">Watch full 1080p HD MP4 (20.4 MB)</a> · <a href="docs/WALKWISE_COMPLETE_GUIDE_ELI5.md">Read the Complete ELI5 Guide</a></sub>
+  <sub>1m 56s narrated walkthrough exported with <a href="https://getopenscreen.com/">OpenScreen</a> · <a href="docs/demo/walkwise-demo.mp4">Watch full 1080p HD MP4 (22.6 MB)</a> · <a href="docs/WALKWISE_COMPLETE_GUIDE_ELI5.md">Read the Complete ELI5 Guide</a></sub>
 </p>
 
 ---
@@ -222,9 +222,9 @@ Push-Location frontend; npx cap sync android; cd android; .\gradlew.bat assemble
 
 ## 7. Demo and Pitch Links
 
-- **Demo Video (`76s`, `1920×1080`, 30fps):** [docs/demo/walkwise-demo.mp4](docs/demo/walkwise-demo.mp4) *(upload to Google Drive with view access before final submission)*
-- **Idea Submission (Card 01, 2-page PDF):** [docs/submission/WalkWise_Card01_Idea_Submission.pdf](docs/submission/WalkWise_Card01_Idea_Submission.pdf)
-- **Pitch Deck (Card 04, 10-slide PDF, `3.8 MB`):** [docs/submission/WalkWise_Card04_Pitch_Deck.pdf](docs/submission/WalkWise_Card04_Pitch_Deck.pdf)
+- **Demo Video (`1m 56s`, `1920×1080`, 24fps, narrated):** [docs/demo/walkwise-demo.mp4](docs/demo/walkwise-demo.mp4) *(upload to Google Drive with view access before final submission)*
+- **Idea Submission (Card 01, 4-page PDF):** [docs/submission/WalkWise_Card01_Idea_Submission.pdf](docs/submission/WalkWise_Card01_Idea_Submission.pdf)
+- **Pitch Deck (Card 04, 11-slide PDF, `3.9 MB`):** [docs/submission/WalkWise_Card04_Pitch_Deck.pdf](docs/submission/WalkWise_Card04_Pitch_Deck.pdf)
 - **Detailed Plain-English Guide:** [docs/WALKWISE_COMPLETE_GUIDE_ELI5.md](docs/WALKWISE_COMPLETE_GUIDE_ELI5.md)
 
 ---
